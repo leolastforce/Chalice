@@ -6,9 +6,10 @@ import { DEFAULT_CONFIG, INDEX_AFFECTING_KEYS } from "./config.ts";
 
 const TABLE_NAME = "chunks";
 
-// LanceDB is a native dependency declared by packages/coding-agent. Resolution stays lazy — it must
-// happen only when the index is actually accessed, never at extension load time — so a broken install
-// degrades to an actionable error on /index use instead of crashing CLI startup ("Failed to load extension").
+// LanceDB is an optional native dependency. It must only be resolved when the
+// index is actually accessed — never at extension load time — so a missing or
+// not-yet-installed package degrades to an actionable error on /index use
+// instead of crashing CLI startup ("Failed to load extension").
 async function loadLanceDb(): Promise<typeof import("@lancedb/lancedb")> {
 	try {
 		return await import("@lancedb/lancedb");
