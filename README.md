@@ -123,7 +123,7 @@ Chalice is based on Pi and would have never been possible with several other use
 Have a good day, -Leo out
 
 # Documentation
-> The fun boring stuff made fun
+> The fun boring stuff made ~~fun~~ boring
 
 # Undo / redo
 
@@ -278,9 +278,7 @@ The local provider needs no API key and makes embedding requests to the configur
 # Memory
 
 ## Overview on how memory works in chalice
-Similar and inspired to the ChatGPT cross conversation memory feature, Chalice has a memory system to retain useful information like preferences personality and general facts, also having project directory specific memories for workflows
-
-The agent is instructed to proactively save memories but I haven't dogfooded myself enough to see it consistently doing this without directly being asked to save something. For now ask it to save something when you need it to save something.
+Similar and inspired to the ChatGPT cross conversation memory feature, Chalice has a memory system to retain useful information like preferences personality and general facts, also having project directory specific memories for workflows.
 
 - Global memories are available everywhere, this is the main thing
 - Project memories are specifically for the current working directory
