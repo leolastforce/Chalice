@@ -23,10 +23,10 @@ export const PROVIDER_PRESETS: Record<ProviderId, ProviderPreset> = {
 		id: "openrouter",
 		label: "OpenRouter (general fallback)",
 		baseUrl: "https://openrouter.ai/api/v1/embeddings",
-		model: "openai/text-embedding-3-large",
+		model: "openai/text-embedding-3-small",
 		apiKeyEnv: "OPENROUTER_API_KEY",
-		embeddingDim: 3072,
-		pricePerMillionTokens: 0.13,
+		embeddingDim: 1536,
+		pricePerMillionTokens: 0.02,
 	},
 	local: {
 		id: "local",
