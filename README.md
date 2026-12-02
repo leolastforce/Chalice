@@ -49,10 +49,40 @@ If you are an extraterrestrial being though, please use telepathyPM instead:
 
 Boot chalice up by running ```chalice``` in your preferred terminal.
 
+# Quickstart / Basic guide on using the harness
+
+When you install chalice, you should be sent to onboarding on first boot (if not or you closed it, /onboarding). Easily set up your providers (individual for Model provider, Web search provider, and Semantic Search provider), then set your name (or leave it empty to not get one...)
+
+The chalice experience isn't anything crazy, expect it to work like any other harness, except be aware of the mode you are currently in. The default is "Build". Cycle with TAB
+
+**Things to know**
+- Keep the memory feature in mind, it's probably the most original part of chalice
+- If you are coming from Pi (and in general), two things:
+  - The session tree is connected to the Undo / Redo system, if you go back messages, the undo / redo will trigger (planning on implementing an approve screen)
+  - The extension system of pi STILL exists cleanly this is a Pi fork abuse it there are several things I left out specifically because I was unsure or didn't want to maintain, personally I got pi-notify, pi-btw, and connected it to Zed (my IDE) via the Pi ACP.
+
+**Useful Keybinds**
+- Ctrl + T - Collapse / Expand model thinking (or click the specific paragraph of reasoning / the "Thinking" when collapsed to re-expand)
+- TAB - To cycle permission modes (alt + m alternative, different order)
+- shift + TAB - Cycle model thinking level
+- ctrl + c - clear message editor
+- ESC - Cancel / abort agent
+- ESC + ESC - Open session tree
+
+**Useful commands**
+- /resume - open session selector menu (or /sessions)
+- /delete - Delete current session and start a new one
+- /settings - self explanatory
+- /index - Semantic index related commands (/index on for first run on a new repo, /index config for config (make sure to save before closing, Popup doesn't autosave when new options are selected))
+- /undo & /redo
+- /copy - copy last agent message to clipboard
+
 # Features
 
 ## Main features
 > Features most agent harnesses don't have
+- Memory (see documentation)
+- Past conversation search
 - Semantic File Indexing
 - Undo / Redo tracking system for files
 - Permission Modes:
@@ -69,18 +99,19 @@ Boot chalice up by running ```chalice``` in your preferred terminal.
 - Web Search Tools
 - Steering
 - Anchor Based Editing
-- TODOs
+- Active task (Agent status on what the agent is currently doing)
 - MCP Server Support
 - Clean onboarding
 
 ## Secondary features
-- Appearance Customisation:
+- Appearance & Appearance Customisation:
   - Themes
   - Status bar modes & Layouts
   - Status bar Position & optional line border setting
   - Welcome banner modes (Minimal, Full, none (/settings -> Welcome Banner type))
   - Displayed status bar stats visibility (/settings -> Below input bar stats)
   - Input indicator
+  - Bar animation when agent is running
 - Username reference - What the agents and other features refer to you as (disable in /settings).
 - Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage - alongside the Pi agent loop.
 
