@@ -1,0 +1,15 @@
+{
+	"name": "@leolastforce/chalice-status-line",
+	"version": "0.1.0",
+	"description": "One flat status line under the input: mode, cwd, git branch, model, cost and context usage",
+	"type": "module",
+	"license": "MIT",
+	"keywords": ["pi-package"],
+	"pi": {
+		"extensions": ["./index.ts"]
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*"
+	}
+}

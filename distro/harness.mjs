@@ -20,6 +20,7 @@ const extensions = [
 	["SubAgents", "Chalice/SubAgents/index.ts"],
 	["Memory", "Chalice/Memory/index.ts"],
 	["ConversationHistory", "Chalice/ConversationHistory/index.ts"],
+	["StatusLine", "Chalice/StatusLine/index.ts"],
 ];
 
 const workDir = await mkdtemp(join(tmpdir(), "chalice-spike-"));
