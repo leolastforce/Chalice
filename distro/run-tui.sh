@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+args=(
+	--offline
+	--no-session
+	--no-context-files
+	--agent-dir /tmp/opencode/chalice-tui-agent
+)
+# Default to the distro's own extension set. Set CHALICE_BUILTINS=1 to keep
+# Pi's built-in extensions (MCP, codemode, tool-search) enabled as well.
+if [[ "${CHALICE_BUILTINS:-0}" != "1" ]]; then
+	args+=(--no-extensions --no-mcp)
+fi
+exec "$root/distro/node_modules/.bin/pi" "${args[@]}" \
+	-e "$root/Chalice/pi-mcp-adapter/index.ts" \
+	-e "$root/Chalice/HashlineEditing/index.ts" \
+	-e "$root/Chalice/CodeIndex/index.ts" \
+	-e "$root/Chalice/PermissionModes/src/index.ts" \
+	-e "$root/Chalice/ActiveTask/index.ts" \
+	-e "$root/Chalice/TestMethods/index.ts" \
+	-e "$root/Chalice/HeaderFull/src/index.ts" \
+	-e "$root/Chalice/WebAccess/index.ts" \
+	-e "$root/Chalice/ModelSelector/model-selector-x.ts" \
+	-e "$root/Chalice/UndoRedo/index.ts" \
+	-e "$root/Chalice/SubAgents/index.ts" \
+	-e "$root/Chalice/Memory/index.ts" \
+	-e "$root/Chalice/ConversationHistory/index.ts" \
+	"$@"

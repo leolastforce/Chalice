@@ -7,9 +7,9 @@ import { MemoryStore } from "./store.ts";
 
 
 function enabled(ctx: ExtensionContext): boolean {
-	return !isMemoryPrivate(ctx) && SettingsManager.create(ctx.cwd, getAgentDir(), {
+	return !isMemoryPrivate(ctx) && (SettingsManager.create(ctx.cwd, getAgentDir(), {
 		projectTrusted: ctx.isProjectTrusted(),
-	}).getChaliceMemorySaving();
+	}).getSettings().chaliceMemorySaving ?? true);
 }
 
 export default function memoryExtension(pi: ExtensionAPI): void {

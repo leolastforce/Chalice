@@ -4,7 +4,6 @@ import {
   VERSION,
   type ExtensionAPI,
   type ExtensionContext,
-  type HeaderBannerMode,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -20,6 +19,7 @@ import {
 } from "@earendil-works/pi-tui";
 
 export const WELCOME_SIDE_PADDING = 4;
+type HeaderBannerMode = "full" | "compact" | "none";
 const MAX_STACKED_COLUMN_WIDTH = 80;
 const MIN_GRID_COLUMN_WIDTH = 40;
 const GRID_COLUMN_GAP = 4;
@@ -134,15 +134,18 @@ function takeNextTip(config: WelcomeConfig): string {
  * when the header is recreated, not only on the next session start.
  */
 function loadHeaderBannerMode(ctx: ExtensionContext): HeaderBannerMode {
-  return SettingsManager.create(ctx.cwd, getAgentDir(), {
+  const settings = SettingsManager.create(ctx.cwd, getAgentDir(), {
     projectTrusted: ctx.isProjectTrusted(),
-  }).getHeaderBannerMode();
+  }).getSettings();
+  const mode = settings.headerBanner;
+  return mode === "compact" || mode === "none" ? mode : "full";
 }
 
 function loadUsername(ctx: ExtensionContext): string | undefined {
-  return SettingsManager.create(ctx.cwd, getAgentDir(), {
+  const username = SettingsManager.create(ctx.cwd, getAgentDir(), {
     projectTrusted: ctx.isProjectTrusted(),
-  }).getUsername();
+  }).getSettings().username;
+  return typeof username === "string" && username.trim() !== "" ? username.trim() : undefined;
 }
 
 

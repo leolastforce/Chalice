@@ -6,7 +6,7 @@ import { isMemoryPrivate } from "../Memory/privacy.ts";
 import { HISTORY_MAX_RESULTS, readHistoryReference, searchHistory, type HistoryReference } from "./search.ts";
 
 function enabled(ctx: ExtensionContext): boolean {
-  return SettingsManager.create(ctx.cwd, getAgentDir(), { projectTrusted: ctx.isProjectTrusted() }).getChaliceConversationSearch();
+  return SettingsManager.create(ctx.cwd, getAgentDir(), { projectTrusted: ctx.isProjectTrusted() }).getSettings().chaliceConversationSearch ?? true;
 }
 function roots(ctx: ExtensionContext): string[] {
   return [join(getAgentDir(), "sessions"), ctx.sessionManager.getSessionDir()];
