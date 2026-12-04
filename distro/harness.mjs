@@ -20,6 +20,8 @@ const extensions = [
 	["SubAgents", "Chalice/SubAgents/index.ts"],
 	["Memory", "Chalice/Memory/index.ts"],
 	["ConversationHistory", "Chalice/ConversationHistory/index.ts"],
+	["Basics", "Chalice/Basics/index.ts"],
+	["Themes", "Chalice/Themes/index.ts"],
 	["StatusLine", "Chalice/StatusLine/index.ts"],
 ];
 
