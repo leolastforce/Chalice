@@ -167,36 +167,23 @@ const HEADER_SECTION: ChaliceSettingsSection = {
   ],
 };
 
-
 const PI_BANNER = [
-  "   █████████  █████                ████   ███                   ",
-  "  ███░░░░░███░░███                ░░███  ░░░                    ",
-  " ███     ░░░  ░███████    ██████   ░███  ████   ██████   ██████ ",
-  "░███          ░███░░███  ░░░░░███  ░███ ░░███  ███░░███ ███░░███",
-  "░███          ░███ ░███   ███████  ░███  ░███ ░███ ░░░ ░███████ ",
-  "░░███     ███ ░███ ░███  ███░░███  ░███  ░███ ░███  ███░███░░░  ",
-  " ░░█████████  ████ █████░░████████ █████ █████░░██████ ░░██████ ",
-  "  ░░░░░░░░░  ░░░░ ░░░░░  ░░░░░░░░ ░░░░░ ░░░░░  ░░░░░░   ░░░░░░  ",
+  "████████████",
+  "██        ██",
+  "██        ██",
+  "██        ██",
+  "██        ██",
+  "████████████",
 ];
 
-const MIDDLE_DECORATION = [
-  "  *    .  *       .             *      ",
-  "                         *             ",
-  " *   .        *       .       .       *",
-  "   .     *                             ",
-  "           .     .  *        *         ",
-  "       .                .        .     ",
-  ".  *           *                     * ",
-  "                             .         ",
-  "         *          .   *              ",
+const PI_BANNER1 = [
+  "██████  ",
+  "██  ██  ",
+  "████  ██",
+  "██    ██",
 ];
-
-
 
 const PI_BANNER_WIDTH = Math.max(...PI_BANNER.map((line) => visibleWidth(line)));
-const MIDDLE_DECORATION_WIDTH = Math.max(
-  ...MIDDLE_DECORATION.map((line) => visibleWidth(line)),
-);
 
 function colorizeBannerLine(
   theme: Theme,
@@ -1238,12 +1225,6 @@ function renderBrandColumn(
   return lines;
 }
 
-function renderDecorationColumn(theme: Theme, columnWidth: number): string[] {
-  return MIDDLE_DECORATION.map((line) =>
-    theme.fg("muted", truncateToWidth(line, columnWidth, "")),
-  );
-}
-
 function renderResourceColumn(theme: Theme, columnWidth: number, tip: string): string[] {
   const lines: string[] = [];
   appendLineOperatorsSection(lines, theme, columnWidth);
@@ -1276,7 +1257,7 @@ function renderInfoFrame(
   ];
 }
 
-type WelcomeGridItem = "Brand" | "Decoration" | "Resources";
+type WelcomeGridItem = "Brand" | "Resources";
 
 interface GridColumn {
   item: WelcomeGridItem;
@@ -1287,8 +1268,6 @@ interface GridColumn {
 /**
  * Horizontal columns sized to their natural content: the brand keeps its
  * banner width and the resource list keeps at least `MIN_GRID_COLUMN_WIDTH`.
- * The middle decoration only appears when the leftover space can hold it
- * without shrinking either of the other two below that natural size.
  */
 function getGridColumns(availableWidth: number): GridColumn[] {
   const brand: GridColumn = {
@@ -1296,22 +1275,6 @@ function getGridColumns(availableWidth: number): GridColumn[] {
     width: PI_BANNER_WIDTH,
     align: "center",
   };
-  const decoratedResourceWidth =
-    availableWidth -
-    PI_BANNER_WIDTH -
-    GRID_COLUMN_GAP * 2 -
-    MIDDLE_DECORATION_WIDTH;
-  if (decoratedResourceWidth >= MIN_GRID_COLUMN_WIDTH) {
-    return [
-      { item: "Resources", width: decoratedResourceWidth, align: "top" },
-      {
-        item: "Decoration",
-        width: MIDDLE_DECORATION_WIDTH,
-        align: "center",
-      },
-      brand,
-    ];
-  }
   return [
     {
       item: "Resources",
@@ -1333,7 +1296,6 @@ function renderGridItem(
   username?: string,
 ): string[] {
   if (item === "Brand") return renderBrandColumn(theme, columnWidth, username);
-  if (item === "Decoration") return renderDecorationColumn(theme, columnWidth);
   return renderResourceColumn(theme, columnWidth, tip);
 }
 function renderGridWelcome(
