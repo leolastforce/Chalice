@@ -9,6 +9,10 @@
   <a href="https://www.npmjs.com/package/@leolastforce/chalice" target="_new"><img src="https://img.shields.io/npm/v/@leolastforce/chalice?style=flat&colorA=222222&colorB=CB3837" alt="npm version"></a>
 </p>
 
+> **This is an archive and is barely going to receive updates** _Last updated 4th of December_. This is chalice back when it was a hard fork.
+
+> Want to update here? Feel free to contribute or ask me to update it. (ping me in the chalice discord)
+
 <div align="center">
   An opinionated, lightweight coding agent fork of Pi built for control, token efficiency, and customizability.
   <br>
