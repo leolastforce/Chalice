@@ -128,7 +128,7 @@ export async function loadGlobalConfig(): Promise<GlobalConfig> {
 }
 
 /**
- * Synchronous read for single-frame UI such as the `/chalice` settings list, which cannot await.
+ * Synchronous read for single-frame UI such as the `/chalicesettings` list, which cannot await.
  * Always merges over the defaults so a partial config file still resolves.
  */
 export function readGlobalConfigSync(): GlobalConfig {

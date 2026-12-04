@@ -73,7 +73,7 @@ export default function memoryExtension(pi: ExtensionAPI): void {
 			id: Type.Optional(Type.String()),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
-			if (!enabled(ctx)) return { content: [{ type: "text", text: "Memory is disabled for this session or in /chalice settings." }], details: undefined };
+			if (!enabled(ctx)) return { content: [{ type: "text", text: "Memory is disabled for this session or in /chalicesettings." }], details: undefined };
 			const store = new MemoryStore(getAgentDir(), ctx.cwd);
 			let text: string;
 			if (params.action === "list") {
@@ -136,7 +136,7 @@ export default function memoryExtension(pi: ExtensionAPI): void {
 			const includedIds = new Set(selected.map((memory) => memory.id));
 			const status = active
 				? `Injected ${selected.length}/${memories.length} memories (${omitted.length} omitted; limit ${MEMORY_MAX_ENTRIES} entries / ${MEMORY_MAX_BYTES} JSON bytes). Project memories take priority.`
-				: "Memory is disabled in /chalice settings or private mode; no memories are injected.";
+				: "Memory is disabled in /chalicesettings or private mode; no memories are injected.";
 			const lines = memories.map((memory) => `${memory.id} [${memory.scope}] [${active && includedIds.has(memory.id) ? "injected" : "not injected"}] ${memory.text}`);
 			ctx.ui.notify([status, ...(lines.length ? lines : ["No saved memories"])].join("\n"), "info");
 		},

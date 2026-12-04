@@ -310,7 +310,7 @@ export function readChaliceSetting(ctx: ExtensionContext, path: string): unknown
 	return getAtPath(resolveChaliceSettings(settings) as unknown as Record<string, unknown>, path);
 }
 
-/** Register a settings section. No-op when the `/chalice` settings UI is not installed. */
+/** Register a settings section. No-op when the `/chalicesettings` UI is not installed. */
 export function registerChaliceSettingsSection(pi: ExtensionAPI, section: ChaliceSettingsSection): void {
 	pi.events.on(CHALICE_SETTINGS_COLLECT_EVENT, (event) => {
 		if (!isRecord(event) || typeof event.add !== "function") return;
@@ -318,7 +318,7 @@ export function registerChaliceSettingsSection(pi: ExtensionAPI, section: Chalic
 	});
 }
 
-/** Collect registered sections for the `/chalice` settings UI. */
+/** Collect registered sections for the `/chalicesettings` UI. */
 export function collectChaliceSettingsSections(pi: ExtensionAPI): ChaliceSettingsSection[] {
 	const sections: ChaliceSettingsSection[] = [];
 	pi.events.emit(CHALICE_SETTINGS_COLLECT_EVENT, {

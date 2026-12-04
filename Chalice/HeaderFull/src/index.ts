@@ -55,7 +55,7 @@ function getModeConfigPath(): string {
  */
 const DEFAULT_TIPS: readonly string[] = [
   "Change your username with /changename",
-  "Tired of useless stats below the input bar? Just disable the ones you don't like in /chalice -> Status line",
+  "Tired of useless stats below the input bar? Just disable the ones you don't like in /chalicesettings -> Status line",
   "Do not take random tips from a startup screen too seriously. Except this one",
   "*Insert tip here*",
   "If you were hoping you could uninstall me, I have bad news. Probably.",
@@ -136,7 +136,7 @@ function takeNextTip(config: WelcomeConfig): string {
 
 /**
  * Reads the Welcome/Header banner type from Chalice settings. A fresh read is
- * made every time so a `/chalice` change applies when the header is recreated.
+ * made every time so a `/chalicesettings` change applies when the header is recreated.
  */
 function loadHeaderBannerMode(ctx: ExtensionContext): HeaderBannerMode {
   return readChaliceSettings(ctx).headerBanner;
@@ -1724,7 +1724,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
   const modelText = ctx.model ? formatModelLabel(ctx.model) : undefined;
   const username = loadUsername(ctx);
   // The factory reads the persisted Welcome/Header banner type at construction, so
-  // recreating the header after a /chalice change applies the new value without
+  // recreating the header after a /chalicesettings change applies the new value without
   // waiting for the next session start.
   ctx.ui.setHeader((tui, theme) => {
     const mode = loadHeaderBannerMode(ctx);

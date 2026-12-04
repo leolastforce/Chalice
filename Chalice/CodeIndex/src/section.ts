@@ -31,7 +31,7 @@ interface NumericField {
 	integer: boolean;
 }
 
-// Everything the old `/index config` wizard exposed, so `/chalice` is at parity with it.
+// Everything the old `/index config` wizard exposed, so `/chalicesettings` is at parity with it.
 const NUMERIC_FIELDS: readonly NumericField[] = [
 	{ key: "maxTopK", label: "Max top-K (search)", min: 1, max: 256, integer: true },
 	{ key: "scoreThreshold", label: "Score threshold (0=off)", min: 0, max: 1, integer: false },

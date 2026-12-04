@@ -40,7 +40,7 @@ export default function conversationHistoryExtension(pi: ExtensionAPI): void {
   pi.registerTool({
     name: "conversation_history",
     label: "Conversation History",
-    description: "Search local past conversations or read a short cited excerpt. Search is opt-in in /chalice and current private mode blocks retrieval.",
+    description: "Search local past conversations or read a short cited excerpt. Search is opt-in in /chalicesettings and current private mode blocks retrieval.",
     promptSnippet: "Search prior local conversations when the user asks about earlier discussions, decisions, or details not in saved memories.",
     promptGuidelines: [
       "When answering a question about what was discussed previously, search conversation history if relevant; use project scope by default and all-project scope only for explicitly cross-project/personal-history requests. Cite retrieved material with session ID and date.",
@@ -57,7 +57,7 @@ export default function conversationHistoryExtension(pi: ExtensionAPI): void {
       limit: Type.Optional(Type.Integer({ minimum: 1, maximum: HISTORY_MAX_RESULTS })),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      if (!enabled(ctx)) return { content: [{ type: "text", text: "Conversation search is disabled by the user, ask them to enable it in /chalice -> Conversation history" }], details: undefined };
+      if (!enabled(ctx)) return { content: [{ type: "text", text: "Conversation search is disabled by the user, ask them to enable it in /chalicesettings -> Conversation history" }], details: undefined };
       if (isMemoryPrivate(ctx)) return { content: [{ type: "text", text: "Conversation history is unavailable in private mode." }], details: undefined };
       const common = { roots: roots(ctx), cwd: ctx.cwd, currentSessionId: ctx.sessionManager.getHeader()?.id, scope: params.scope ?? "project", signal };
       let text: string;
