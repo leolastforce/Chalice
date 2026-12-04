@@ -592,6 +592,8 @@ export function describeHealthIssue(
 interface CollapsedTextComponent extends Component {
   getCollapsedText?: () => string;
   getExpandedText?: () => string;
+  setExpanded?: (expanded: boolean) => void;
+  state?: { expanded?: boolean };
 }
 
 interface ResourcePanel extends Component {
@@ -640,6 +642,32 @@ function getSectionHeading(text: string): string | undefined {
     .match(/^\[([^\]]+)\]$/)?.[1];
 }
 
+/** Read a startup resource section wide enough that its text never wraps. */
+const RESOURCE_TEXT_WIDTH = 4096;
+
+/**
+ * Pi 0.80-0.84 exposed getCollapsedText/getExpandedText on startup resource sections. Pi 1.5+
+ * renders them through an ExpandableText that only exposes render() plus an expansion flag, so read
+ * the text back out of the component and restore the flag afterwards.
+ */
+function readSectionText(child: Component, expanded: boolean): string | undefined {
+  const component = child as CollapsedTextComponent;
+  const direct = expanded ? component.getExpandedText : component.getCollapsedText;
+  if (typeof direct === "function") return direct.call(child);
+  const setExpanded = component.setExpanded;
+  if (typeof setExpanded !== "function") {
+    return expanded ? undefined : component.render(RESOURCE_TEXT_WIDTH).join("\n");
+  }
+  const previous = component.state?.expanded;
+  if (previous === expanded) {
+    return component.render(RESOURCE_TEXT_WIDTH).join("\n");
+  }
+  setExpanded.call(child, expanded);
+  const text = component.render(RESOURCE_TEXT_WIDTH).join("\n");
+  if (typeof previous === "boolean") setExpanded.call(child, previous);
+  return text;
+}
+
 function inspectResourcePanel(panel: ResourcePanel): ResourcePanelSnapshot {
   const sections: string[] = [];
   const knownChildren: Component[] = [];
@@ -648,25 +676,23 @@ function inspectResourcePanel(panel: ResourcePanel): ResourcePanelSnapshot {
   let expandedPromptsText: string | undefined;
 
   for (const child of panel.children) {
-    const collapsible = child as CollapsedTextComponent;
-    if (typeof collapsible.getCollapsedText !== "function") continue;
+    const text = readSectionText(child, false);
+    if (text === undefined) continue;
 
-    const text = collapsible.getCollapsedText();
     const heading = getSectionHeading(text);
     if (WELCOME_SECTIONS.some((section) => section === heading)) {
       knownChildren.push(child);
       sections.push(text);
-      if (typeof collapsible.getExpandedText === "function") {
-        if (
-          heading === "Extensions" ||
-          /(?:^|\n)\s*\[Extensions\]\s*(?:\n|$)/.test(stripAnsi(text))
-        ) {
-          expandedExtensionsText = collapsible.getExpandedText();
-        } else if (heading === "Skills") {
-          expandedSkillsText = collapsible.getExpandedText();
-        } else if (heading === "Prompts") {
-          expandedPromptsText = collapsible.getExpandedText();
-        }
+      if (
+        heading === "Extensions" ||
+        /(?:^|\n)\s*\[Extensions\]\s*(?:\n|$)/.test(stripAnsi(text))
+      ) {
+        expandedExtensionsText =
+          readSectionText(child, true) ?? expandedExtensionsText;
+      } else if (heading === "Skills") {
+        expandedSkillsText = readSectionText(child, true);
+      } else if (heading === "Prompts") {
+        expandedPromptsText = readSectionText(child, true);
       }
     } else if (heading === "Themes") {
       knownChildren.push(child);
@@ -1488,9 +1514,12 @@ class WelcomeHeader implements Component {
   private readonly modelText: string | undefined;
   private readonly tip: string;
 
+  private readonly tui: TUI;
+  private readonly theme: Theme;
+
   constructor(
-    private readonly tui: TUI,
-    private readonly theme: Theme,
+    tui: TUI,
+    theme: Theme,
     forceInitialRender: boolean,
     notify: (message: string, type?: "info" | "warning" | "error") => void,
     hidden = false,
@@ -1499,6 +1528,8 @@ class WelcomeHeader implements Component {
     modelText: string | undefined = undefined,
     username: string | undefined = undefined,
   ) {
+    this.tui = tui;
+    this.theme = theme;
     this.notify = notify;
     this.hidden = hidden;
     this.compact = compact;

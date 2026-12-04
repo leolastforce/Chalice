@@ -11,6 +11,7 @@
 		}
 	},
 	"include": [
+		"../Chalice/HeaderFull/**/*.ts",
 		"../Chalice/CodeIndex/**/*.ts",
 		"../Chalice/Basics/**/*.ts",
 		"../Chalice/Settings/**/*.ts",
