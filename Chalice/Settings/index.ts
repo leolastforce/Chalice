@@ -168,8 +168,8 @@ function sectionList(
 }
 
 export default function chaliceSettings(pi: ExtensionAPI): void {
-	pi.registerCommand("chalice", {
-		description: "Open Chalice settings",
+	pi.registerCommand("chalicesettings", {
+		description: "TUI Settings manager for chalice extensions",
 		handler: async (_args: string, ctx: ExtensionCommandContext) => {
 			if (ctx.mode !== "tui") {
 				ctx.ui.notify("Chalice settings need the interactive TUI.", "warning");
