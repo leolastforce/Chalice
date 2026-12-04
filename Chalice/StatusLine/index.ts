@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { StatusFooterComponent } from "./footer.ts";
 import { formatCwd, readGitBranch } from "./git.ts";
 import { readStatusLineSettings } from "./settings.ts";
 import { StatusLineComponent, type StatusLineSnapshot } from "./status-line.ts";
@@ -80,10 +81,15 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 			},
 			{ placement: "belowEditor" },
 		);
+		// Pi's built-in footer repeats cwd/context/model. Replace it, but keep extension statuses.
+		if (settings.defaultFooter !== true) {
+			ctx.ui.setFooter((_tui, theme, footerData) => new StatusFooterComponent(theme, footerData));
+		}
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
 		requestRender = undefined;
 		ctx.ui.setWidget(WIDGET_KEY, undefined);
+		ctx.ui.setFooter(undefined);
 	});
 }

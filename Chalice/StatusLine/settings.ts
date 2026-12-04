@@ -14,6 +14,8 @@ export interface StatusLineSettings {
 	layout?: StatusLineLayout;
 	/** Per-segment visibility. Omitted segments stay visible. */
 	segments?: Record<string, boolean>;
+	/** Keep Pi's built-in footer (cwd, context, model). Default false: only extension statuses render. */
+	defaultFooter?: boolean;
 }
 
 export interface ChaliceSettings {
