@@ -65,18 +65,14 @@ Not ported yet. All six are extension work; none are blocked upstream.
    `getSettings()` (unknown keys load and survive saves), but nothing in the distro
    can write them and Pi's `/settings` never renders them, so they are only settable
    by hand-editing `settings.json`.
-3. **`/changename` + username writer.** Pi 1.7 dropped the fork's `changename`
+potentially done] 3. **`/changename` + username writer.** Pi 1.7 dropped the fork's `changename`
    builtin. `Chalice/HeaderFull/src/index.ts` already reads `settings.username`, so
    the welcome banner can never show "Welcome back, X" until an extension provides
    the command and writer.
 4. **`/delete` and `/onboarding`.** Fork-only builtins; Pi 1.7 ships
    `first-time-setup` and `/login`, but not Chalice's `onboarding.ts` /
    `onboarding-header.ts`.
-5. **Themes.** The fork ships 18 theme JSONs (`vivid-*`, `dry-*`, `yinyang.json`, ...);
    the distro only has Pi's `dark.json`/`light.json`. Pi supports `--theme <path>`
    and `themePaths`, so these can ship as resources instead of a core patch.
-6. **Working indicator.** Fork `status-indicator.ts` (145 lines vs Pi's 66) adds the
+5. **Working indicator.** Fork `status-indicator.ts` (145 lines vs Pi's 66) adds the
    animated working label; not ported.
-
-## rn next
-rework the chalice extensions to use the new UI (setfooter and setheadaer) since they had to be custom back in 0.85.1 and getEditorComponent apparently

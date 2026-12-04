@@ -28,5 +28,6 @@ exec "$root/distro/node_modules/.bin/pi" "${args[@]}" \
 	-e "$root/Chalice/ConversationHistory/index.ts" \
 	-e "$root/Chalice/Basics/index.ts" \
 	-e "$root/Chalice/Themes/index.ts" \
+	-e "$root/Chalice/Onboarding/index.ts" \
 	-e "$root/Chalice/StatusLine/index.ts" \
 	"$@"
