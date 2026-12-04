@@ -7,7 +7,6 @@ import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const extensions = [
-	["pi-mcp-adapter", "Chalice/pi-mcp-adapter/index.ts"],
 	["HashlineEditing", "Chalice/HashlineEditing/index.ts"],
 	["CodeIndex", "Chalice/CodeIndex/index.ts"],
 	["PermissionModes", "Chalice/PermissionModes/src/index.ts"],

@@ -11,7 +11,7 @@ CHALICE_BUILTINS=1 ./run-tui.sh   # plus Pi built-ins (MCP, codemode, tool-searc
 ```
 
 ## Right now
-The 13 "extensions" work on pi 1.7 after a few adjustments from the SettingsManager method to the new pi one the "getSettings". 
+The 16 "extensions" work on pi 1.7 after a few adjustments from the SettingsManager method to the new pi one the "getSettings".
 
 - `getUsername()`
 - `getHeaderBannerMode()`
@@ -43,8 +43,9 @@ The 13 "extensions" work on pi 1.7 after a few adjustments from the SettingsMana
 6. **Dependency ownership.** The vendored extensions currently resolve their
    runtime dependencies from the Chalice workspace. The distro package must
    declare and install them itself.
-7. **MCP decision.** Chalice's adapter and Pi's built-in MCP coexist without a
-   reported conflict, but only one should own `/mcp` in the distributed config.
+7. **MCP decision — resolved.** The vendored `pi-mcp-adapter` is removed; Pi's built-in
+   MCP owns `/mcp`. Both read `~/.pi/agent/mcp.json` and `.pi/mcp.json`, so existing
+   server configs keep working. `run-tui.sh` loads it with `--no-extensions -e builtin:mcp`.
 
 ### Confirmed gaps (current distro audit, Pi 1.7)
 

@@ -8,12 +8,13 @@ args=(
 	--agent-dir /tmp/opencode/chalice-tui-agent
 )
 # Default to the distro's own extension set. Set CHALICE_BUILTINS=1 to keep
-# Pi's built-in extensions (MCP, codemode, tool-search) enabled as well.
+# Pi's other built-in extensions (codemode, tool-search) stay off. Its built-in MCP
+# support is loaded explicitly: --no-extensions also disables built-ins, but an
+# explicit -e path still loads, so this keeps MCP and nothing else.
 if [[ "${CHALICE_BUILTINS:-0}" != "1" ]]; then
-	args+=(--no-extensions --no-mcp)
+	args+=(--no-extensions -e builtin:mcp)
 fi
 exec "$root/distro/node_modules/.bin/pi" "${args[@]}" \
-	-e "$root/Chalice/pi-mcp-adapter/index.ts" \
 	-e "$root/Chalice/HashlineEditing/index.ts" \
 	-e "$root/Chalice/CodeIndex/index.ts" \
 	-e "$root/Chalice/PermissionModes/src/index.ts" \
