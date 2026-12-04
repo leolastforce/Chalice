@@ -1,12 +1,72 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import {
+	CHALICE_SETTINGS_EVENT,
+	type ChaliceSettingsSection,
+	readChaliceSettings,
+	registerChaliceSettingsSection,
+	STATUS_LINE_SEGMENTS,
+	type StatusLineSegmentKey,
+} from "../Shared/settings.ts";
 import { StatusFooterComponent } from "./footer.ts";
 import { formatCwd, readGitBranch } from "./git.ts";
-import { readStatusLineSettings } from "./settings.ts";
 import { StatusLineComponent, type StatusLineSnapshot } from "./status-line.ts";
 
 const WIDGET_KEY = "chalice-status-line";
 /** Emitted by the permission-modes extension whenever the active chalice mode changes. */
 const MODE_EVENT = "chalice:mode-state";
+
+const SEGMENT_LABELS: Record<StatusLineSegmentKey, string> = {
+	mode: "Mode badge",
+	cwd: "Directory",
+	branch: "Git branch",
+	model: "Model",
+	cost: "Cost",
+	context: "Context percent",
+	contextWindow: "Context window",
+};
+
+const STATUS_LINE_SECTION: ChaliceSettingsSection = {
+	id: "status-line",
+	title: "Status line",
+	description: "The line below the editor, and the footer statuses below it.",
+	order: 30,
+	items: [
+		{
+			id: "enabled",
+			type: "boolean",
+			key: "statusLine.enabled",
+			label: "Show status line",
+			defaultValue: true,
+		},
+		{
+			id: "layout",
+			type: "enum",
+			key: "statusLine.layout",
+			label: "Layout",
+			options: [
+				{ value: "left", label: "Left" },
+				{ value: "center", label: "Center" },
+				{ value: "right", label: "Right" },
+			],
+			defaultValue: "left",
+		},
+		{
+			id: "default-footer",
+			type: "boolean",
+			key: "statusLine.defaultFooter",
+			label: "Use Pi footer",
+			description: "Show Pi's built-in cwd, context, and model footer below the status line.",
+			defaultValue: false,
+		},
+		...STATUS_LINE_SEGMENTS.map((key) => ({
+			id: `segment-${key}`,
+			type: "boolean" as const,
+			key: `statusLine.segments.${key}`,
+			label: SEGMENT_LABELS[key],
+			defaultValue: true,
+		})),
+	],
+};
 
 interface CostCache {
 	entryCount: number;
@@ -57,17 +117,18 @@ function createSnapshot(
 export default function statusLineExtension(pi: ExtensionAPI): void {
 	let modeName: string | undefined;
 	let requestRender: (() => void) | undefined;
+	let latestCtx: ExtensionContext | undefined;
 	const costCache: CostCache = { entryCount: -1, total: 0 };
 
-	pi.events.on(MODE_EVENT, (value) => {
-		modeName = typeof value === "string" ? value : undefined;
-		requestRender?.();
-	});
-
-	pi.on("session_start", (_event, ctx) => {
+	const apply = (ctx: ExtensionContext): void => {
 		if (ctx.mode !== "tui") return;
-		const settings = readStatusLineSettings();
-		if (settings.enabled === false) return;
+		const { statusLine } = readChaliceSettings(ctx);
+		if (!statusLine.enabled) {
+			requestRender = undefined;
+			ctx.ui.setWidget(WIDGET_KEY, undefined);
+			ctx.ui.setFooter(undefined);
+			return;
+		}
 		const snapshot = createSnapshot(
 			ctx,
 			() => modeName,
@@ -77,17 +138,39 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 			WIDGET_KEY,
 			(tui, theme) => {
 				requestRender = () => tui.requestRender();
-				return new StatusLineComponent(theme, snapshot, { layout: settings.layout, segments: settings.segments });
+				return new StatusLineComponent(theme, snapshot, {
+					layout: statusLine.layout,
+					segments: statusLine.segments,
+				});
 			},
 			{ placement: "belowEditor" },
 		);
-		// Pi's built-in footer repeats cwd/context/model. Replace it, but keep extension statuses.
-		if (settings.defaultFooter !== true) {
+		if (statusLine.defaultFooter) {
+			ctx.ui.setFooter(undefined);
+		} else {
+			// Pi's built-in footer repeats cwd/context/model. Replace it, but keep extension statuses.
 			ctx.ui.setFooter((_tui, theme, footerData) => new StatusFooterComponent(theme, footerData));
 		}
+	};
+
+	registerChaliceSettingsSection(pi, STATUS_LINE_SECTION);
+
+	pi.events.on(MODE_EVENT, (value) => {
+		modeName = typeof value === "string" ? value : undefined;
+		requestRender?.();
+	});
+
+	pi.on("session_start", (_event, ctx) => {
+		latestCtx = ctx;
+		apply(ctx);
+	});
+
+	pi.events.on(CHALICE_SETTINGS_EVENT, () => {
+		if (latestCtx) apply(latestCtx);
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
+		latestCtx = undefined;
 		requestRender = undefined;
 		ctx.ui.setWidget(WIDGET_KEY, undefined);
 		ctx.ui.setFooter(undefined);

@@ -1,6 +1,5 @@
 import {
   getAgentDir,
-  SettingsManager,
   VERSION,
   type ExtensionAPI,
   type ExtensionContext,
@@ -17,6 +16,13 @@ import {
   visibleWidth,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
+import {
+  CHALICE_SETTINGS_EVENT,
+  type ChaliceSettingsSection,
+  getUsername as readUsername,
+  readChaliceSettings,
+  registerChaliceSettingsSection,
+} from "../../Shared/settings.ts";
 
 export const WELCOME_SIDE_PADDING = 4;
 type HeaderBannerMode = "full" | "compact" | "none";
@@ -49,7 +55,7 @@ function getModeConfigPath(): string {
  */
 const DEFAULT_TIPS: readonly string[] = [
   "Change your username with /changename",
-  "Tired of useless stats below the input bar? Just disable the ones you don't like in /settings -> Below input bar stats",
+  "Tired of useless stats below the input bar? Just disable the ones you don't like in /chalice -> Status line",
   "Do not take random tips from a startup screen too seriously. Except this one",
   "*Insert tip here*",
   "If you were hoping you could uninstall me, I have bad news. Probably.",
@@ -129,24 +135,37 @@ function takeNextTip(config: WelcomeConfig): string {
 }
 
 /**
- * Reads the Welcome/Header banner type from the agent settings. A fresh
- * SettingsManager is created for every read so a `/settings` change applies
- * when the header is recreated, not only on the next session start.
+ * Reads the Welcome/Header banner type from Chalice settings. A fresh read is
+ * made every time so a `/chalice` change applies when the header is recreated.
  */
 function loadHeaderBannerMode(ctx: ExtensionContext): HeaderBannerMode {
-  const settings = SettingsManager.create(ctx.cwd, getAgentDir(), {
-    projectTrusted: ctx.isProjectTrusted(),
-  }).getSettings();
-  const mode = settings.headerBanner;
-  return mode === "compact" || mode === "none" ? mode : "full";
+  return readChaliceSettings(ctx).headerBanner;
 }
 
 function loadUsername(ctx: ExtensionContext): string | undefined {
-  const username = SettingsManager.create(ctx.cwd, getAgentDir(), {
-    projectTrusted: ctx.isProjectTrusted(),
-  }).getSettings().username;
-  return typeof username === "string" && username.trim() !== "" ? username.trim() : undefined;
+  return readUsername(readChaliceSettings(ctx));
 }
+
+const HEADER_SECTION: ChaliceSettingsSection = {
+  id: "header",
+  title: "Header",
+  description: "The welcome banner shown above the chat at startup.",
+  order: 10,
+  items: [
+    {
+      id: "banner",
+      type: "enum",
+      key: "headerBanner",
+      label: "Banner",
+      options: [
+        { value: "full", label: "Full" },
+        { value: "compact", label: "Compact" },
+        { value: "none", label: "None" },
+      ],
+      defaultValue: "full",
+    },
+  ],
+};
 
 
 const PI_BANNER = [
@@ -1674,7 +1693,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
   const modelText = ctx.model ? formatModelLabel(ctx.model) : undefined;
   const username = loadUsername(ctx);
   // The factory reads the persisted Welcome/Header banner type at construction, so
-  // recreating the header after a /settings change applies the new value without
+  // recreating the header after a /chalice change applies the new value without
   // waiting for the next session start.
   ctx.ui.setHeader((tui, theme) => {
     const mode = loadHeaderBannerMode(ctx);
@@ -1709,9 +1728,17 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
 
 
 export default function (pi: ExtensionAPI) {
+  let latestCtx: ExtensionContext | undefined;
+
+  registerChaliceSettingsSection(pi, HEADER_SECTION);
 
   pi.on("session_start", (event, ctx) => {
+    latestCtx = ctx;
     if (ctx.mode !== "tui") return;
     applyWelcomeMode(ctx, event.reason === "startup");
+  });
+
+  pi.events.on(CHALICE_SETTINGS_EVENT, () => {
+    if (latestCtx?.mode === "tui") applyWelcomeMode(latestCtx, false);
   });
 }

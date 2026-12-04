@@ -22,6 +22,7 @@ const extensions = [
 	["ConversationHistory", "Chalice/ConversationHistory/index.ts"],
 	["Basics", "Chalice/Basics/index.ts"],
 	["Themes", "Chalice/Themes/index.ts"],
+	["Settings", "Chalice/Settings/index.ts"],
 	["StatusLine", "Chalice/StatusLine/index.ts"],
 ];
 

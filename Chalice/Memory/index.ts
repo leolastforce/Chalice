@@ -1,18 +1,39 @@
 import { StringEnum } from "@earendil-works/pi-ai";
 import { isMemoryPrivate, PRIVATE_ENTRY } from "./privacy.ts";
-import { getAgentDir, SettingsManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import {
+	type ChaliceSettingsSection,
+	readChaliceSettings,
+	registerChaliceSettingsSection,
+} from "../Shared/settings.ts";
 import { MEMORY_MAX_BYTES, MEMORY_MAX_ENTRIES, selectMemories } from "./selection.ts";
 import { MemoryStore } from "./store.ts";
 
 
 function enabled(ctx: ExtensionContext): boolean {
-	return !isMemoryPrivate(ctx) && (SettingsManager.create(ctx.cwd, getAgentDir(), {
-		projectTrusted: ctx.isProjectTrusted(),
-	}).getSettings().chaliceMemorySaving ?? true);
+	return !isMemoryPrivate(ctx) && readChaliceSettings(ctx).memorySaving;
 }
 
+const MEMORY_SECTION: ChaliceSettingsSection = {
+	id: "memory",
+	title: "Memory",
+	description: "Saved preferences and project facts the assistant can reuse.",
+	order: 40,
+	items: [
+		{
+			id: "memory-saving",
+			type: "boolean",
+			key: "memorySaving",
+			label: "Memory saving",
+			description: "Let the assistant save durable preferences and project facts across conversations.",
+			defaultValue: true,
+		},
+	],
+};
+
 export default function memoryExtension(pi: ExtensionAPI): void {
+	registerChaliceSettingsSection(pi, MEMORY_SECTION);
 	pi.on("context_with_system", async (event, ctx) => {
 		if (!enabled(ctx)) return;
 		const { selected, omitted } = selectMemories(new MemoryStore(getAgentDir(), ctx.cwd).list());
@@ -52,7 +73,7 @@ export default function memoryExtension(pi: ExtensionAPI): void {
 			id: Type.Optional(Type.String()),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
-			if (!enabled(ctx)) return { content: [{ type: "text", text: "Memory is disabled for this session or in settings." }], details: undefined };
+			if (!enabled(ctx)) return { content: [{ type: "text", text: "Memory is disabled for this session or in /chalice settings." }], details: undefined };
 			const store = new MemoryStore(getAgentDir(), ctx.cwd);
 			let text: string;
 			if (params.action === "list") {
@@ -115,7 +136,7 @@ export default function memoryExtension(pi: ExtensionAPI): void {
 			const includedIds = new Set(selected.map((memory) => memory.id));
 			const status = active
 				? `Injected ${selected.length}/${memories.length} memories (${omitted.length} omitted; limit ${MEMORY_MAX_ENTRIES} entries / ${MEMORY_MAX_BYTES} JSON bytes). Project memories take priority.`
-				: "Memory is disabled in settings or private mode; no memories are injected.";
+				: "Memory is disabled in /chalice settings or private mode; no memories are injected.";
 			const lines = memories.map((memory) => `${memory.id} [${memory.scope}] [${active && includedIds.has(memory.id) ? "injected" : "not injected"}] ${memory.text}`);
 			ctx.ui.notify([status, ...(lines.length ? lines : ["No saved memories"])].join("\n"), "info");
 		},

@@ -1,8 +1,8 @@
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { StatusLineLayout } from "./settings.ts";
+import type { StatusLineLayout, StatusLineSegmentKey } from "../Shared/settings.ts";
 
-export type StatusLineSegmentKey = "mode" | "cwd" | "branch" | "model" | "cost" | "context" | "contextWindow";
+export type { StatusLineSegmentKey };
 
 export interface StatusLineSegment {
 	key: StatusLineSegmentKey;

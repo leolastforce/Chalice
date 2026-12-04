@@ -6,8 +6,36 @@ import {
 	getUsername,
 	isUsernameEnabled,
 	readChaliceSettings,
-	updateGlobalSettings,
-} from "./src/settings.ts";
+	registerChaliceSettingsSection,
+	type ChaliceSettingsSection,
+	updateChaliceSettings,
+} from "../Shared/settings.ts";
+
+const PROFILE_SECTION: ChaliceSettingsSection = {
+	id: "profile",
+	title: "Profile",
+	description: "How the model addresses you.",
+	order: 20,
+	items: [
+		{
+			id: "username",
+			type: "string",
+			key: "username",
+			label: "Your name",
+			description: "The model uses your name to know how to address you.",
+			defaultValue: "",
+			placeholder: "Your name",
+		},
+		{
+			id: "username-enabled",
+			type: "boolean",
+			key: "usernameEnabled",
+			label: "Send name to model",
+			description: "Include your name in the system prompt.",
+			defaultValue: true,
+		},
+	],
+};
 
 /**
  * Chalice's fork-only builtin commands that stock Pi 1.7 no longer ships:
@@ -15,6 +43,8 @@ import {
  * section in the system prompt (the fork injected `Username: <name>`).
  */
 export default function chaliceBasics(pi: ExtensionAPI) {
+	registerChaliceSettingsSection(pi, PROFILE_SECTION);
+
 	pi.registerCommand("changename", {
 		description: "Set your name (how the model addresses you)",
 		handler: async (args: string, ctx: ExtensionCommandContext) => {
@@ -34,7 +64,7 @@ export default function chaliceBasics(pi: ExtensionAPI) {
 			}
 
 			const wasEnabled = isUsernameEnabled(settings);
-			updateGlobalSettings(wasEnabled ? { username: name } : { username: name, usernameEnabled: true });
+			updateChaliceSettings(pi, wasEnabled ? { username: name } : { username: name, usernameEnabled: true });
 			ctx.ui.notify(
 				wasEnabled ? `Name set to ${name}` : `Name set to ${name}. Username was disabled — re-enabled.`,
 				"info",
@@ -60,7 +90,7 @@ export default function chaliceBasics(pi: ExtensionAPI) {
 				ctx.ui.notify("Usage: /username on|off", "warning");
 				return;
 			}
-			updateGlobalSettings({ usernameEnabled: values === "on" });
+			updateChaliceSettings(pi, { usernameEnabled: values === "on" });
 			ctx.ui.notify(`Username ${values === "on" ? "enabled" : "disabled"}.`, "info");
 		},
 	});
