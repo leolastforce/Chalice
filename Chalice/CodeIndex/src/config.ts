@@ -1,4 +1,5 @@
 import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -124,6 +125,19 @@ export async function loadGlobalConfig(): Promise<GlobalConfig> {
 	}
 	const merged = { ...DEFAULT_CONFIG, ...existing };
 	return merged;
+}
+
+/**
+ * Synchronous read for single-frame UI such as the `/chalice` settings list, which cannot await.
+ * Always merges over the defaults so a partial config file still resolves.
+ */
+export function readGlobalConfigSync(): GlobalConfig {
+	try {
+		const parsed: unknown = JSON.parse(readFileSync(GLOBAL_CONFIG_PATH, "utf8"));
+		return isRecord(parsed) ? { ...DEFAULT_CONFIG, ...(parsed as Partial<GlobalConfig>) } : { ...DEFAULT_CONFIG };
+	} catch {
+		return { ...DEFAULT_CONFIG };
+	}
 }
 
 export async function saveGlobalConfig(config: GlobalConfig): Promise<void> {

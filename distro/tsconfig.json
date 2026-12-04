@@ -10,5 +10,12 @@
 			"typebox": ["./node_modules/typebox/build/index.d.mts"]
 		}
 	},
-	"include": ["../Chalice/Basics/**/*.ts", "../Chalice/Settings/**/*.ts", "../Chalice/Shared/**/*.ts", "../Chalice/Themes/**/*.ts", "../Chalice/StatusLine/**/*.ts"]
+	"include": [
+		"../Chalice/CodeIndex/**/*.ts",
+		"../Chalice/Basics/**/*.ts",
+		"../Chalice/Settings/**/*.ts",
+		"../Chalice/Shared/**/*.ts",
+		"../Chalice/Themes/**/*.ts",
+		"../Chalice/StatusLine/**/*.ts"
+	]
 }

@@ -7,6 +7,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { SettingsList, type SettingItem } from "@earendil-works/pi-tui";
 import {
+	type ChaliceCustomSetting,
 	type ChaliceSettingItem,
 	type ChaliceSettingsSection,
 	type ChaliceStringSetting,
@@ -17,6 +18,7 @@ import {
 
 /** Current display value for one settings item. */
 function displayValue(ctx: ExtensionContext, item: ChaliceSettingItem): string {
+	if (item.type === "custom") return item.get(ctx);
 	const raw = readChaliceSetting(ctx, item.key);
 	if (item.type === "boolean") {
 		const value = typeof raw === "boolean" ? raw : item.defaultValue;
@@ -43,6 +45,32 @@ function storedValue(item: ChaliceSettingItem, display: string): unknown {
 }
 
 function settingItem(ctx: ExtensionContext, item: ChaliceSettingItem): SettingItem {
+	if (item.type === "custom") {
+		const current = item.get(ctx);
+		if (item.edit === "select") {
+			return {
+				id: item.id,
+				label: item.label,
+				description: item.description,
+				currentValue: current,
+				values: [...(item.values ?? [])],
+			};
+		}
+		return {
+			id: item.id,
+			label: item.label,
+			description: item.description,
+			currentValue: current,
+			submenu: (value, done) =>
+				new ExtensionInputComponent(
+					item.label,
+					item.placeholder,
+					(next) => done(next),
+					() => done(),
+					{ initialValue: value, description: item.description },
+				),
+		};
+	}
 	const currentValue = displayValue(ctx, item);
 	if (item.type === "boolean") {
 		return {
@@ -79,6 +107,34 @@ function settingItem(ctx: ExtensionContext, item: ChaliceSettingItem): SettingIt
 	};
 }
 
+/** Run a custom setting's writer and report a rejection without throwing into the UI loop. */
+function applyCustomSetting(
+	ctx: ExtensionContext,
+	pi: ExtensionAPI,
+	item: ChaliceCustomSetting,
+	display: string,
+	reset: () => void,
+): void {
+	const fail = (message: string): void => {
+		ctx.ui.notify(`Failed to save ${item.label}: ${message}`, "error");
+		reset();
+	};
+	try {
+		const result = item.set(ctx, pi, display);
+		if (result instanceof Promise) {
+			void result
+				.then((message) => {
+					if (message) fail(message);
+				})
+				.catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+			return;
+		}
+		if (result) fail(result);
+	} catch (error) {
+		fail(error instanceof Error ? error.message : String(error));
+	}
+}
+
 function sectionList(
 	section: ChaliceSettingsSection,
 	ctx: ExtensionContext,
@@ -93,6 +149,10 @@ function sectionList(
 		(id, display) => {
 			const item = section.items.find((entry) => entry.id === id);
 			if (!item) return;
+			if (item.type === "custom") {
+				applyCustomSetting(ctx, pi, item, display, () => list.updateValue(item.id, item.get(ctx)));
+				return;
+			}
 			try {
 				updateChaliceSetting(pi, item.key, storedValue(item, display));
 			} catch (error) {

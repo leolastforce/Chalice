@@ -89,7 +89,29 @@ export interface ChaliceStringSetting {
 	placeholder?: string;
 }
 
-export type ChaliceSettingItem = ChaliceBooleanSetting | ChaliceEnumSetting | ChaliceStringSetting;
+/**
+ * Setting whose storage lives outside the `chalice.*` namespace, such as a module's own config
+ * file. `get` must be synchronous because settings rows render in a single frame; `set` may be
+ * asynchronous and returns an error message to reject the change.
+ */
+export interface ChaliceCustomSetting {
+	id: string;
+	type: "custom";
+	label: string;
+	description?: string;
+	/** "input" opens a text field, "select" picks one of `values`. */
+	edit: "input" | "select";
+	values?: readonly string[];
+	placeholder?: string;
+	get(ctx: ExtensionContext): string;
+	set(ctx: ExtensionContext, pi: ExtensionAPI, display: string): string | undefined | Promise<string | undefined>;
+}
+
+export type ChaliceSettingItem =
+	| ChaliceBooleanSetting
+	| ChaliceEnumSetting
+	| ChaliceStringSetting
+	| ChaliceCustomSetting;
 
 export interface ChaliceSettingsSection {
 	id: string;

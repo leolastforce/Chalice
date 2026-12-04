@@ -18,13 +18,15 @@ import { estimateChunksForFile } from "./chunking.ts";
 import type { IndexEstimate, Manifest, ProviderId, ResolvedConfig } from "./types.ts";
 import { listIndexableFiles, readSourceFile } from "./filtering.ts";
 import { registerTools } from "./tool.ts";
-import { confirmEstimate, estimateText, runConfigWizard, updateFooter } from "./ui.ts";
+import { confirmEstimate, estimateText, updateFooter } from "./ui.ts";
+import { registerCodeIndexSettings } from "./section.ts";
 import { CodeIndexWatcher } from "./watcher.ts";
 import type { ProjectInfo, RuntimeStatus } from "./types.ts";
 
 const MIN_INDEXING_STATUS_MS = 500;
 
 export default function codeIndexExtension(pi: ExtensionAPI): void {
+  registerCodeIndexSettings(pi);
   let watcher: CodeIndexWatcher | undefined;
   let status: RuntimeStatus = { state: "off" };
   let indexingStatusSince: number | undefined;
@@ -289,9 +291,7 @@ export default function codeIndexExtension(pi: ExtensionAPI): void {
           return;
         }
         if (sub === "config") {
-          const current = await loadGlobalConfig();
-          await runConfigWizard(ctx, current);
-          setStatus(ctx, await computeStatus(project));
+          ctx.ui.notify("HELLO FELLOW HUMAN. The index settings are in /chalicesettings or if you don't have the chalice settings extension, see settings.json and go to the chalice doc. WHY would you not get the original extension if you are using this standalone? no-one will ever know. Unless you like chalice branding of course, nice. Okkk cya!");
           return;
         }
         if (!project.safe) throw new Error(project.reason ?? "unsafe project root");

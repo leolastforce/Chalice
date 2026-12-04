@@ -40,11 +40,15 @@ export class CodeIndexWatcher {
 	private stopped = true;
 	private abortController = new AbortController();
 
-	constructor(
-		private project: ProjectInfo,
-		private config: ResolvedConfig,
-		private callbacks: WatcherCallbacks = {},
-	) {}
+	private project: ProjectInfo;
+	private config: ResolvedConfig;
+	private callbacks: WatcherCallbacks;
+
+	constructor(project: ProjectInfo, config: ResolvedConfig, callbacks: WatcherCallbacks = {}) {
+		this.project = project;
+		this.config = config;
+		this.callbacks = callbacks;
+	}
 
 	// Called when startup reconciliation finds too many out-of-band changes to auto-embed.
 	markBulkPending(count: number): void {
