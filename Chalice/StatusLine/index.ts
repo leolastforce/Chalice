@@ -1,4 +1,4 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ReadonlyFooterDataProvider } from "@earendil-works/pi-coding-agent";
 import {
 	CHALICE_SETTINGS_EVENT,
 	type ChaliceSettingsSection,
@@ -23,6 +23,7 @@ const SEGMENT_LABELS: Record<StatusLineSegmentKey, string> = {
 	cost: "Cost",
 	context: "Context percent",
 	contextWindow: "Context window",
+	index: "Code index",
 };
 
 const STATUS_LINE_SECTION: ChaliceSettingsSection = {
@@ -55,7 +56,7 @@ const STATUS_LINE_SECTION: ChaliceSettingsSection = {
 			type: "boolean",
 			key: "statusLine.defaultFooter",
 			label: "Use Pi footer",
-			description: "Show Pi's built-in cwd, context, and model footer below the status line.",
+			description: "Use Pi's built-in footer, which repeats cwd, context and model. Extension statuses (including the code index) render there instead, so the index segment drops out of the status line.",
 			defaultValue: false,
 		},
 		...STATUS_LINE_SEGMENTS.map((key) => ({
@@ -97,6 +98,7 @@ function createSnapshot(
 	ctx: ExtensionContext,
 	mode: () => string | undefined,
 	cost: () => number,
+	statuses: () => ReadonlyMap<string, string> | undefined,
 ): () => StatusLineSnapshot {
 	return () => {
 		const usage = ctx.getContextUsage();
@@ -110,6 +112,7 @@ function createSnapshot(
 			cost: cost(),
 			contextPercent: usage?.percent ?? undefined,
 			contextWindow: usage?.contextWindow ?? model?.contextWindow,
+			indexStatus: statuses()?.get("code-index"),
 		};
 	};
 }
@@ -118,6 +121,8 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 	let modeName: string | undefined;
 	let requestRender: (() => void) | undefined;
 	let latestCtx: ExtensionContext | undefined;
+	/** Footer provider, captured from our own footer factory: it owns setStatus() texts. */
+	let latestFooterData: ReadonlyFooterDataProvider | undefined;
 	const costCache: CostCache = { entryCount: -1, total: 0 };
 
 	const apply = (ctx: ExtensionContext): void => {
@@ -127,12 +132,14 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 			requestRender = undefined;
 			ctx.ui.setWidget(WIDGET_KEY, undefined);
 			ctx.ui.setFooter(undefined);
+			latestFooterData = undefined;
 			return;
 		}
 		const snapshot = createSnapshot(
 			ctx,
 			() => modeName,
 			() => sessionCost(ctx, costCache),
+			() => latestFooterData?.getExtensionStatuses(),
 		);
 		ctx.ui.setWidget(
 			WIDGET_KEY,
@@ -147,9 +154,14 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 		);
 		if (statusLine.defaultFooter) {
 			ctx.ui.setFooter(undefined);
+			latestFooterData = undefined;
 		} else {
 			// Pi's built-in footer repeats cwd/context/model. Replace it, but keep extension statuses.
-			ctx.ui.setFooter((_tui, theme, footerData) => new StatusFooterComponent(theme, footerData));
+			const consumed = statusLine.segments.index === false ? [] : ["code-index"];
+			ctx.ui.setFooter((_tui, theme, footerData) => {
+				latestFooterData = footerData;
+				return new StatusFooterComponent(theme, footerData, consumed);
+			});
 		}
 	};
 
@@ -171,6 +183,7 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 
 	pi.on("session_shutdown", (_event, ctx) => {
 		latestCtx = undefined;
+		latestFooterData = undefined;
 		requestRender = undefined;
 		ctx.ui.setWidget(WIDGET_KEY, undefined);
 		ctx.ui.setFooter(undefined);

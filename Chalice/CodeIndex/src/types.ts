@@ -1,5 +1,7 @@
 export type ProviderId = "voyage" | "openrouter" | "local" | "custom";
 
+export type ApiKeySource = "env" | "stored" | "none";
+
 export interface ProviderPreset {
 	id: ProviderId;
 	label: string;
@@ -54,6 +56,7 @@ export interface ResolvedConfig extends GlobalConfig {
 	model: string;
 	apiKeyEnv?: string;
 	apiKeyPresent: boolean;
+	apiKeySource: ApiKeySource;
 	apiKey?: string;
 }
 

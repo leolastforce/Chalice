@@ -13,10 +13,13 @@ function sanitize(text: string): string {
 export class StatusFooterComponent implements Component {
 	private readonly theme: Theme;
 	private readonly footerData: ReadonlyFooterDataProvider;
+	/** Status keys rendered as status line segments instead of here. */
+	private readonly consumedKeys: ReadonlySet<string>;
 
-	constructor(theme: Theme, footerData: ReadonlyFooterDataProvider) {
+	constructor(theme: Theme, footerData: ReadonlyFooterDataProvider, consumedKeys: readonly string[] = []) {
 		this.theme = theme;
 		this.footerData = footerData;
+		this.consumedKeys = new Set(consumedKeys);
 	}
 
 	invalidate(): void {}
@@ -24,6 +27,7 @@ export class StatusFooterComponent implements Component {
 	render(width: number): string[] {
 		if (width <= 0) return [];
 		const statuses = [...this.footerData.getExtensionStatuses().entries()]
+			.filter(([key]) => !this.consumedKeys.has(key))
 			.sort(([left], [right]) => left.localeCompare(right))
 			.map(([, text]) => sanitize(text))
 			.filter((text) => text.length > 0);

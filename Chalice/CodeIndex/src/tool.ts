@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { embedTexts } from "./embeddings.ts";
-import { resolveConfig } from "./config.ts";
+import { describeCredentials, resolveConfig } from "./config.ts";
 import { getProjectInfo } from "./project.ts";
 import { loadManifest, manifestCompatible, searchIndex } from "./store.ts";
 import { buildTagResolver, computeTagStats, EMPTY_TAGS_HELP, formatDeclaredTags, listDeclaredTags, matchesTagFilter, normalizeTag } from "./tagging.ts";
@@ -79,7 +79,7 @@ export function registerSemanticSearchTool(pi: ExtensionAPI): void {
 			const compatible = manifestCompatible(manifest, resolved);
 			if (!manifest) return textResult("Code index is not built yet. Run `/index reindex` to build it.");
 			if (!compatible.ok) return textResult(`Code index is stale: ${compatible.reason}. Run /index reindex before searching.`);
-			if (!resolved.apiKeyPresent && resolved.provider !== "local") return textResult(`Missing API key env ${resolved.apiKeyEnv}. Configure it or run /index config.`);
+			if (!resolved.apiKeyPresent && resolved.provider !== "local") return textResult(`Missing API key: ${describeCredentials(resolved)}. Run /index config.`);
 
 			// Normalize tag filter inputs once.
 			const includeTags = params.include_tags?.map(normalizeTag).filter((t): t is string => t !== undefined);

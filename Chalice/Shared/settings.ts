@@ -32,7 +32,6 @@ export interface ChaliceSettings {
 	headerBanner?: HeaderBannerMode;
 	memorySaving?: boolean;
 	conversationSearch?: boolean;
-	inputIndicator?: string;
 	statusLine?: StatusLineSettings;
 }
 
@@ -49,7 +48,6 @@ export interface ResolvedChaliceSettings {
 	headerBanner: HeaderBannerMode;
 	memorySaving: boolean;
 	conversationSearch: boolean;
-	inputIndicator: string;
 	statusLine: ResolvedStatusLineSettings;
 }
 
@@ -110,6 +108,7 @@ export const STATUS_LINE_SEGMENTS = [
 	"cost",
 	"context",
 	"contextWindow",
+	"index",
 ] as const;
 
 export type StatusLineSegmentKey = (typeof STATUS_LINE_SEGMENTS)[number];
@@ -122,6 +121,7 @@ const DEFAULT_SEGMENTS: Record<StatusLineSegmentKey, boolean> = {
 	cost: true,
 	context: true,
 	contextWindow: true,
+	index: true,
 };
 
 export const CHALICE_DEFAULTS: ResolvedChaliceSettings = {
@@ -130,7 +130,6 @@ export const CHALICE_DEFAULTS: ResolvedChaliceSettings = {
 	headerBanner: "full",
 	memorySaving: true,
 	conversationSearch: true,
-	inputIndicator: ">",
 	statusLine: {
 		enabled: true,
 		layout: "left",
@@ -236,8 +235,6 @@ export function resolveChaliceSettings(settings: Record<string, unknown>): Resol
 			raw.conversationSearch,
 			booleanValue(settings.chaliceConversationSearch, CHALICE_DEFAULTS.conversationSearch),
 		),
-		inputIndicator:
-			stringValue(raw.inputIndicator) ?? stringValue(settings.inputIndicator) ?? CHALICE_DEFAULTS.inputIndicator,
 		statusLine: {
 			enabled: booleanValue(statusLineRaw.enabled, CHALICE_DEFAULTS.statusLine.enabled),
 			layout: normalizeLayout(statusLineRaw.layout),
@@ -394,7 +391,6 @@ const LEGACY_TOP_LEVEL_KEYS: Record<string, string> = {
 	headerBanner: "headerBanner",
 	memorySaving: "chaliceMemorySaving",
 	conversationSearch: "chaliceConversationSearch",
-	inputIndicator: "inputIndicator",
 };
 
 /**

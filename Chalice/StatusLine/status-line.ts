@@ -21,6 +21,8 @@ export interface StatusLineSnapshot {
 	cost: number;
 	contextPercent?: number;
 	contextWindow?: number;
+	/** Code index status reported by the index extension through ctx.ui.setStatus(). */
+	indexStatus?: string;
 }
 
 export interface StatusLineOptions {
@@ -46,6 +48,18 @@ export function formatTokens(count: number): string {
 	return `${Math.round(count / 1000000)}M`;
 }
 
+/** Strip SGR sequences so status text can be re-themed and measured as plain text. */
+function stripSgr(text: string): string {
+	return text.replace(/\x1b\[[0-9;]*m/g, "");
+}
+
+/** Collapse newlines and runs of spaces so a status cannot break the single-line layout. */
+function sanitizeStatus(text: string): string {
+	return stripSgr(text).replace(/[\r\n\t]+/g, " ").replace(/ +/g, " ").trim();
+}
+
+/** Index states that ask the user to reindex. */
+const INDEX_NEEDS_ACTION = /^(not indexed|stale|error|changes pending)\b/i;
 export function buildSegments(
 	snapshot: StatusLineSnapshot,
 	theme: Theme,
@@ -88,6 +102,17 @@ export function buildSegments(
 	if (visible("contextWindow") && snapshot.contextWindow) {
 		const window = formatTokens(snapshot.contextWindow);
 		segments.push({ key: "contextWindow", text: window, styled: theme.fg("dim", window), color: "dim" });
+	}
+	if (visible("index") && snapshot.indexStatus) {
+		const status = sanitizeStatus(snapshot.indexStatus);
+		if (status) {
+			const color: ThemeColor = INDEX_NEEDS_ACTION.test(status)
+				? "error"
+				: status === "off"
+					? "dim"
+					: "accent";
+			segments.push({ key: "index", text: status, styled: theme.fg(color, status), color });
+		}
 	}
 	return segments;
 }

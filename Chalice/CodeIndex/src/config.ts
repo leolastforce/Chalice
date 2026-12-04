@@ -2,7 +2,7 @@ import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { GlobalConfig, ProjectInfo, ProjectState, ProviderId, ProviderPreset, ResolvedConfig } from "./types.ts";
+import type { ApiKeySource, GlobalConfig, ProjectInfo, ProjectState, ProviderId, ProviderPreset, ResolvedConfig } from "./types.ts";
 
 export const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 export const DATA_DIR = join(AGENT_DIR, "code-index");
@@ -186,10 +186,15 @@ export async function resolveConfig(project: ProjectInfo): Promise<{ global: Glo
 	const baseUrl = projectState.baseUrl ?? global.baseUrl ?? preset.baseUrl;
 	const model = projectState.model ?? global.model ?? preset.model;
 	const apiKeyEnv = projectState.apiKeyEnv ?? global.apiKeyEnv ?? preset.apiKeyEnv;
-	const apiKey =
-		provider === "local"
-			? undefined
-			: (apiKeyEnv ? process.env[apiKeyEnv]?.trim() : undefined) || (await loadStoredApiKey(provider));
+	// Track where the credential came from so a 401 can name its source instead of guessing.
+	let apiKey: string | undefined;
+	let apiKeySource: ApiKeySource = "none";
+	if (provider !== "local") {
+		const envKey = apiKeyEnv ? process.env[apiKeyEnv]?.trim() : undefined;
+		const storedKey = envKey ? undefined : await loadStoredApiKey(provider);
+		apiKey = envKey || storedKey;
+		apiKeySource = apiKey ? (envKey ? "env" : "stored") : "none";
+	}
 	const pricePerMillionTokens = global.pricePerMillionTokens ?? preset.pricePerMillionTokens;
 	return {
 		global,
@@ -206,8 +211,21 @@ export async function resolveConfig(project: ProjectInfo): Promise<{ global: Glo
 			apiKeyEnv,
 			apiKeyPresent: Boolean(apiKey) || provider === "local",
 			apiKey,
+			apiKeySource,
 			embeddingDim: global.embeddingDim ?? preset.embeddingDim,
 			pricePerMillionTokens,
 		},
 	};
+}
+
+// One-line description of which credential is in play, for error messages. Never prints the whole key:
+// last 4 chars only, and it says whether the value came from the environment or the stored auth entry.
+export function describeCredentials(config: Pick<ResolvedConfig, "provider" | "apiKeyEnv" | "apiKeySource" | "apiKey">): string {
+	if (config.provider === "local") return "no credential needed (local endpoint)";
+	const envName = config.apiKeyEnv ?? "(no apiKeyEnv configured)";
+	const storedId = `code-index-${config.provider}`;
+	const suffix = config.apiKey ? `…${config.apiKey.slice(-4)}` : "none";
+	if (config.apiKeySource === "env") return `${envName} from environment (key ${suffix})`;
+	if (config.apiKeySource === "stored") return `${storedId} entry in ${AUTH_FILE_PATH} (key ${suffix})`;
+	return `no credential: ${envName} is unset and ${AUTH_FILE_PATH} has no ${storedId} entry`;
 }

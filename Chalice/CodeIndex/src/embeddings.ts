@@ -1,6 +1,16 @@
 import type { ResolvedConfig } from "./types.ts";
+import { describeCredentials } from "./config.ts";
 
-export class EmbeddingError extends Error {}
+export class EmbeddingError extends Error {
+	// Deterministic failures (401, 400, dimension mismatch) can never succeed on retry; only transient
+	// ones (429, 5xx, network) are worth another attempt.
+	readonly retryable: boolean;
+
+	constructor(message: string, options?: { retryable?: boolean; cause?: unknown }) {
+		super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+		this.retryable = options?.retryable ?? false;
+	}
+}
 
 // Voyage supports asymmetric encoding: index chunks as "document", encode searches as "query".
 // Other OpenAI-compatible providers reject the field, so it is only sent for the voyage provider.
@@ -44,7 +54,7 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T,
 
 async function postEmbeddings(config: ResolvedConfig, input: string[], signal: AbortSignal | undefined, inputType: InputType | undefined): Promise<EmbeddingResult> {
 	if (!config.apiKeyPresent && config.provider !== "local") {
-		throw new EmbeddingError(`Missing API key env ${config.apiKeyEnv ?? "(unset)"} for ${config.provider}`);
+		throw new EmbeddingError(`Missing API key for ${config.provider}: ${describeCredentials(config)}. Run /index config to store one, or export the variable.`);
 	}
 	const headers: Record<string, string> = { "Content-Type": "application/json" };
 	if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
@@ -61,7 +71,13 @@ async function postEmbeddings(config: ResolvedConfig, input: string[], signal: A
 			signal: controller.signal,
 		});
 		const text = await res.text();
-		if (!res.ok) throw new EmbeddingError(`Embedding request failed (${res.status}): ${text.slice(0, 500)}`);
+		if (!res.ok) {
+			const retryable = res.status === 429 || res.status >= 500;
+			throw new EmbeddingError(
+				`Embedding request failed (${res.status}) for ${config.model} at ${config.baseUrl} using ${describeCredentials(config)}: ${text.slice(0, 500)}`,
+				{ retryable },
+			);
+		}
 		const json = JSON.parse(text) as { data?: Array<{ embedding?: number[] }> };
 		const vectors = json.data?.map((d) => d.embedding).filter((v): v is number[] => Array.isArray(v)) ?? [];
 		if (vectors.length !== input.length) throw new EmbeddingError(`Embedding response count mismatch: got ${vectors.length}, expected ${input.length}`);
@@ -85,6 +101,7 @@ export async function embedBatch(config: ResolvedConfig, input: string[], signal
 		} catch (error) {
 			last = error;
 			if (signal?.aborted) throw error;
+			if (error instanceof EmbeddingError && !error.retryable) throw error;
 			if (attempt < 2) await sleep(750 * 2 ** attempt, signal);
 		}
 	}

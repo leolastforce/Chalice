@@ -3,6 +3,7 @@ import { clearIndex, loadManifest, manifestCompatible } from "./store.ts";
 import { buildTagResolver, computeTagStats, EMPTY_TAGS_HELP, formatDeclaredTags, listDeclaredTags } from "./tagging.ts";
 import { getProjectInfo } from "./project.ts";
 import {
+  describeCredentials,
   loadGlobalConfig,
   loadProjectState,
   loadStoredApiKey,
@@ -167,7 +168,7 @@ export default function codeIndexExtension(pi: ExtensionAPI): void {
       return;
     }
     if (!resolved.apiKeyPresent && resolved.provider !== "local") {
-      setStatus(ctx, { state: "error", lastError: `Missing API key env ${resolved.apiKeyEnv}` }, generation);
+      setStatus(ctx, { state: "error", lastError: `Missing API key: ${describeCredentials(resolved)}` }, generation);
       return;
     }
     setStatus(ctx, { state: "indexing", message: "startup update" }, generation);
@@ -189,7 +190,7 @@ export default function codeIndexExtension(pi: ExtensionAPI): void {
       `Provider: ${resolved.provider}`,
       `Model: ${resolved.model}`,
       `Base URL: ${resolved.baseUrl}`,
-      `API key env: ${resolved.apiKeyEnv ?? "(none)"} (${resolved.apiKeyPresent ? "set" : "missing"})`,
+      `API key: ${describeCredentials(resolved)}`,
       `Index: ${manifest ? `${manifest.fileCount} files, ${manifest.chunkCount} chunks, dim ${manifest.embeddingDim}` : "not built"}`,
       `Compatibility: ${compatible.ok ? "ok" : compatible.reason}`,
       state.lastError ? `Last error: ${state.lastError}` : undefined,
@@ -200,7 +201,7 @@ export default function codeIndexExtension(pi: ExtensionAPI): void {
 
   async function runReindex(ctx: ExtensionContext, project: ProjectInfo, forceConfirm = false): Promise<void> {
     const { resolved } = await resolveConfig(project);
-    if (!resolved.apiKeyPresent && resolved.provider !== "local") throw new Error(`Missing API key env ${resolved.apiKeyEnv}`);
+    if (!resolved.apiKeyPresent && resolved.provider !== "local") throw new Error(`Missing API key: ${describeCredentials(resolved)}`);
     const estimate = await estimateIndex(project, resolved);
     const needsConfirm = forceConfirm || estimate.chunks >= resolved.largeRepoConfirmChunks;
     const ok = await confirmEstimate(ctx, estimate, needsConfirm);
