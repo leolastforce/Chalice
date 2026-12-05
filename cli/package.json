@@ -1,0 +1,33 @@
+{
+	"name": "@leolastforce/chalice-cli",
+	"version": "0.1.0",
+	"description": "Installer for the Chalice distro: installs Chalice's Pi extension modules into an existing Pi.",
+	"type": "module",
+	"license": "MIT",
+	"bin": {
+		"chalice": "./index.mjs"
+	},
+	"files": [
+		"index.mjs"
+	],
+	"keywords": [
+		"chalice",
+		"pi",
+		"cli",
+		"installer"
+	],
+	"homepage": "https://github.com/leolastforce/Chalice",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/leolastforce/Chalice.git"
+	},
+	"bugs": {
+		"url": "https://github.com/leolastforce/Chalice/issues"
+	},
+	"engines": {
+		"node": ">=20"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

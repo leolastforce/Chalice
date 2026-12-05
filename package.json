@@ -4,6 +4,7 @@
 	"type": "module",
 	"workspaces": [
 		"packages/*",
+		"cli",
 		"Chalice/ActiveTask",
 		"Chalice/Basics",
 		"Chalice/CodeIndex",
