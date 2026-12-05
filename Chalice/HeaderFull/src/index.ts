@@ -186,7 +186,6 @@ const HEADER_SECTION: ChaliceSettingsSection = {
       options: [
         { value: "square", label: "Square" },
         { value: "pi", label: "Pi" },
-        { value: "familiarindividual", label: "Familiar Individual" },
       ],
       defaultValue: "square",
     },
@@ -222,18 +221,9 @@ const PI_BANNER = [
   "██    ██",
 ];
 
-const CLAUDE_BANNER = [
-  "   █████████████  ",
-  "   ███ █████ ███  ",
-  " █████████████████",
-  "   █████████████  ",
-  "    █ █     █ █   ",
-];
-
 const LOGO_BANNERS: Record<LogoTypeMode, readonly string[]> = {
   square: SQUARE_BANNER,
   pi: PI_BANNER,
-  familiarindividual: CLAUDE_BANNER,
 };
 
 function getBannerLines(logoType: LogoTypeMode): readonly string[] {
