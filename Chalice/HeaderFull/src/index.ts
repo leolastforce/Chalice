@@ -1,8 +1,10 @@
 import {
   getAgentDir,
+  SessionManager,
   VERSION,
   type ExtensionAPI,
   type ExtensionContext,
+  type SessionInfo,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -27,18 +29,23 @@ import {
 export const WELCOME_SIDE_PADDING = 4;
 type HeaderBannerMode = "full" | "simple" | "compact" | "none";
 const MAX_STACKED_COLUMN_WIDTH = 80;
-const MIN_GRID_COLUMN_WIDTH = 40;
-const GRID_COLUMN_GAP = 4;
+/** Narrowest resource column worth placing beside the brand block. */
+const MIN_RESOURCE_COLUMN_WIDTH = 28;
+/** Widest the resource column may grow; this is what keeps the frame narrow. */
+const MAX_RESOURCE_COLUMN_WIDTH = 52;
 const GRID_INNER_PADDING = 3;
+/** Columns the frame burns on its two borders and its inner padding. */
+const FRAME_OVERHEAD = 2 + GRID_INNER_PADDING * 2;
+/** Drawn between the brand block and the resource column. */
+const COLUMN_DIVIDER = " │ ";
+const COLUMN_DIVIDER_WIDTH = visibleWidth(COLUMN_DIVIDER);
 const FRAME_VERTICAL_PADDING = 4;
 const RESOURCE_POLL_INTERVAL_MS = 50;
 const MAX_RESOURCE_RETRIES = 3;
-const BRAND_TO_INFO_GAP = 3;
-const LAYOUT_NOTICE =
-  "chalice-welcome-screen: unrecognized Chalice layout — using native panel";
+const RECENT_SESSION_LIMIT = 3;
+const LAYOUT_NOTICE = "Chalice welcome screen: layout unrecognized (and it's now set to show the native panel instead)";
 const RESOURCE_PANEL_INDEX = 1;
 const WELCOME_CONFIG_FILE = "welcome.json";
-
 
 function getModeConfigDir(): string {
   return join(getAgentDir(), "extensions", "welcome-screen");
@@ -54,8 +61,6 @@ function getModeConfigPath(): string {
  * with a `tips` string array in the welcome-screen `welcome.json` config file.
  */
 const DEFAULT_TIPS: readonly string[] = [
-  "Change your username with /changename",
-  "Tired of useless stats below the input bar? Just disable the ones you don't like in /chalicesettings -> Status line",
   "Do not take random tips from a startup screen too seriously. Except this one",
   "*Insert tip here*",
   "If you were hoping you could uninstall me, I have bad news. Probably.",
@@ -64,10 +69,8 @@ const DEFAULT_TIPS: readonly string[] = [
   "So... come here often?",
   "Yea, you DEFINITELY come here often.",
   "..",
-  "no tip for you buddy",
+  "no tip for you today",
   "Alright, so you've been here for a while, maybe you don't need the tips anymore..?",
-  "Fine, here is a tip.. hmm.. Did you know you can change the welcome banner style ? Theres a minimal one, and a none one, change it in the settin- Wait, do NOT change it. The tips are GONE if you change it away from the full banner...",
-  "Thank you for not changing the banner... You know what? Good luck on whatever you're doing!"
 ];
 
 interface WelcomeConfig {
@@ -224,6 +227,22 @@ const LINE_OPERATORS = [
   ["!", "run a shell command and send its output to the model"],
   ["!!", "run a shell command without sending its output"],
 ] as const;
+
+/** One row of the `[Recent Sessions]` section. */
+export interface RecentSession {
+  /** Session name, or the first message when the session has no name. */
+  title: string;
+  /** Compact age of the last activity, e.g. `3h`. */
+  age: string;
+}
+
+/** Everything the header renders besides the brand block. */
+interface WelcomeContent {
+  tip: string;
+  username?: string;
+  notice?: string;
+  sessions: readonly RecentSession[];
+}
 
 export interface WelcomeResources {
   context: string[];
@@ -1240,14 +1259,46 @@ function renderBrandColumn(
   return lines;
 }
 
-function renderResourceColumn(theme: Theme, columnWidth: number, tip: string): string[] {
+function appendRecentSessionsSection(
+  lines: string[],
+  theme: Theme,
+  columnWidth: number,
+  sessions: readonly RecentSession[],
+): void {
+  if (sessions.length === 0) return;
+  if (lines.length > 0) lines.push("");
+  lines.push(theme.fg("mdHeading", "[Recent Sessions]"));
+  for (const session of sessions) {
+    const age = theme.fg("dim", ` · ${session.age}`);
+    const titleWidth = Math.max(8, columnWidth - 2 - visibleWidth(age));
+    const title = theme.fg(
+      "muted",
+      truncateToWidth(session.title, titleWidth, "…"),
+    );
+    lines.push(`  ${title}${age}`);
+  }
+}
+
+function renderResourceColumn(
+  theme: Theme,
+  columnWidth: number,
+  content: WelcomeContent,
+): string[] {
   const lines: string[] = [];
   appendLineOperatorsSection(lines, theme, columnWidth);
-  if (tip) {
+  appendRecentSessionsSection(lines, theme, columnWidth, content.sessions);
+  if (content.tip) {
     lines.push("");
     lines.push(
-      ...wrapPrefixed(theme.fg("accent", "Tip: "), theme.fg("dim", tip), columnWidth),
+      ...wrapPrefixed(
+        theme.fg("accent", "Tip: "),
+        theme.fg("dim", content.tip),
+        columnWidth,
+      ),
     );
+  }
+  if (content.notice) {
+    lines.push("", ...wrapTextWithAnsi(theme.fg("dim", content.notice), columnWidth));
   }
   return lines;
 }
@@ -1272,93 +1323,42 @@ function renderInfoFrame(
   ];
 }
 
-type WelcomeGridItem = "Brand" | "Resources";
-
-interface GridColumn {
-  item: WelcomeGridItem;
-  width: number;
-  align: "top" | "center";
-}
-
 /**
- * Horizontal columns sized to their natural content: the brand keeps its
- * headlines width and the resource list keeps at least `MIN_GRID_COLUMN_WIDTH`.
+ * Brand block on the left, resource column on the right, `│` between them.
+ * The brand block is centered vertically against the taller column.
  */
-function getGridColumns(availableWidth: number, brandWidth: number): GridColumn[] {
-  const brand: GridColumn = {
-    item: "Brand",
-    width: brandWidth,
-    align: "center",
-  };
-  return [
-    {
-      item: "Resources",
-      width: Math.max(1, availableWidth - brandWidth - GRID_COLUMN_GAP),
-      align: "top",
-    },
-    brand,
-  ];
+function renderColumnLayout(
+  theme: Theme,
+  brandWidth: number,
+  resourceLines: readonly string[],
+  resourceWidth: number,
+  username?: string,
+): string[] {
+  const brand = renderBrandColumn(theme, brandWidth, username);
+  const rowCount = Math.max(brand.length, resourceLines.length);
+  const brandTop = Math.max(0, Math.floor((rowCount - brand.length) / 2));
+  const divider = theme.fg("accent", COLUMN_DIVIDER);
+  return Array.from({ length: rowCount }, (_, row) => {
+    const index = row - brandTop;
+    const brandLine = index >= 0 && index < brand.length ? (brand[index] ?? "") : "";
+    return `${padToWidth(brandLine, brandWidth)}${divider}${resourceLines[row] ?? ""}`.trimEnd();
+  });
 }
 
-function renderGridItem(
-  item: WelcomeGridItem,
+/** Narrow terminals: brand block above the resource column, split by a rule. */
+function renderStackedLayout(
   theme: Theme,
-  columnWidth: number,
-  tip: string,
-  username?: string,
+  innerWidth: number,
+  content: WelcomeContent,
 ): string[] {
-  if (item === "Brand") return renderBrandColumn(theme, columnWidth, username);
-  return renderResourceColumn(theme, columnWidth, tip);
-}
-function renderGridWelcome(
-  theme: Theme,
-  columns: readonly GridColumn[],
-  tip: string,
-  username?: string,
-): string[] {
-  const rendered = columns.map(({ item, width }) =>
-    renderGridItem(item, theme, width, tip, username),
+  const lines = renderBrandColumn(theme, innerWidth, content.username);
+  lines.push(
+    "",
+    theme.fg("muted", "─".repeat(innerWidth)),
+    "",
+    ...renderResourceColumn(theme, innerWidth, content),
   );
-  const rowCount = Math.max(...rendered.map((lines) => lines.length));
-  const aligned = rendered.map((lines, index) =>
-    columns[index]?.align === "center"
-      ? [
-        ...Array.from(
-          { length: Math.floor((rowCount - lines.length) / 2) },
-          () => "",
-        ),
-        ...lines,
-      ]
-      : lines,
-  );
-  return Array.from({ length: rowCount }, (_, row) =>
-    aligned
-      .map((lines, index) => padToWidth(lines[row] ?? "", columns[index]?.width ?? 1))
-      .join(" ".repeat(GRID_COLUMN_GAP))
-      .trimEnd(),
-  );
-}
-
-function renderStackedWelcome(
-  resources: WelcomeResources | undefined,
-  theme: Theme,
-  frameWidth: number,
-  tip: string,
-  notice?: string,
-  username?: string,
-): string[] {
-  const innerWidth = Math.max(1, frameWidth - 2);
-  const content = renderBrandColumn(theme, innerWidth, username);
-  if (notice) {
-    content.push(centerBlockLine(notice, visibleWidth(notice), innerWidth));
-  }
-  if (resources) {
-    content.push(
-      ...Array.from({ length: BRAND_TO_INFO_GAP }, () => ""),
-      ...renderResourceColumn(theme, innerWidth, tip),
-    );
-  }
-  return renderInfoFrame(content, theme, frameWidth);
+  return lines;
 }
 
 function padToWidth(text: string, width: number): string {
@@ -1366,19 +1366,6 @@ function padToWidth(text: string, width: number): string {
   return clipped + " ".repeat(Math.max(0, width - visibleWidth(clipped)));
 }
 
-function getMinHorizontalWidth(brandWidth: number): number {
-  return (
-    brandWidth +
-    MIN_GRID_COLUMN_WIDTH +
-    GRID_COLUMN_GAP +
-    GRID_INNER_PADDING * 2 +
-    2
-  );
-}
-
-function getGridColumnCount(width: number, brandWidth: number): 1 | 2 {
-  return width >= getMinHorizontalWidth(brandWidth) ? 2 : 1;
-}
 
 export function renderCompactWelcome(
   theme: Theme,
@@ -1453,13 +1440,14 @@ export function renderSimpleWelcome(
   return [...lines, "", ...tipLines.map((line) => tipOffset + line)];
 }
 
+/**
+ * Frames the welcome content at exactly the width it needs and centers that
+ * frame horizontally on the terminal.
+ */
 export function renderCenteredWelcome(
-  resources: WelcomeResources | undefined,
   theme: Theme,
   width: number,
-  tip: string,
-  notice?: string,
-  username?: string,
+  content: WelcomeContent,
 ): string[] {
   if (width <= 0) return [];
   const sidePadding = Math.min(
@@ -1467,38 +1455,48 @@ export function renderCenteredWelcome(
     Math.max(0, Math.floor((width - 1) / 2)),
   );
   const contentWidth = width - sidePadding * 2;
-  const leftPadding = " ".repeat(sidePadding);
-  const brandWidth = getBrandColumnWidth(theme, username);
-  const columnCount = resources ? getGridColumnCount(contentWidth, brandWidth) : 1;
-  const layoutWidth =
-    columnCount === 1
-      ? Math.min(MAX_STACKED_COLUMN_WIDTH, contentWidth)
-      : contentWidth;
-  const availableWidth = layoutWidth - 2 - GRID_INNER_PADDING * 2;
-  const lines =
-    resources && columnCount > 1
-      ? renderInfoFrame(
-        renderGridWelcome(theme, getGridColumns(availableWidth, brandWidth), tip, username).map(
-          (line) => " ".repeat(GRID_INNER_PADDING) + line,
-        ),
-        theme,
-        layoutWidth,
-      )
-      : renderStackedWelcome(resources, theme, layoutWidth, tip, notice, username);
-  const horizontalOffset = Math.floor((contentWidth - layoutWidth) / 2);
+  const availableWidth = Math.max(1, contentWidth - FRAME_OVERHEAD);
+  const brandWidth = getBrandColumnWidth(theme, content.username);
+  const resourceCap = Math.min(
+    MAX_RESOURCE_COLUMN_WIDTH,
+    availableWidth - brandWidth - COLUMN_DIVIDER_WIDTH,
+  );
 
-  return lines.map((line) =>
-    line
-      ? leftPadding +
-      " ".repeat(horizontalOffset) +
-      truncateToWidth(line, layoutWidth, "")
-      : "",
+  let innerLines: string[];
+  let innerWidth: number;
+  if (resourceCap >= MIN_RESOURCE_COLUMN_WIDTH) {
+    const resourceLines = renderResourceColumn(theme, resourceCap, content);
+    const resourceWidth = Math.max(1, ...resourceLines.map(visibleWidth));
+    innerLines = renderColumnLayout(
+      theme,
+      brandWidth,
+      resourceLines,
+      resourceWidth,
+      content.username,
+    );
+    innerWidth = brandWidth + COLUMN_DIVIDER_WIDTH + resourceWidth;
+  } else {
+    innerWidth = Math.min(MAX_STACKED_COLUMN_WIDTH, availableWidth);
+    innerLines = renderStackedLayout(theme, innerWidth, content);
+  }
+
+  const layoutWidth = innerWidth + FRAME_OVERHEAD;
+  const frame = renderInfoFrame(
+    innerLines.map((line) => " ".repeat(GRID_INNER_PADDING) + line),
+    theme,
+    layoutWidth,
+  );
+  const horizontalOffset = Math.max(0, Math.floor((contentWidth - layoutWidth) / 2));
+  const leftPadding = " ".repeat(sidePadding + horizontalOffset);
+  return frame.map((line) =>
+    line ? leftPadding + truncateToWidth(line, layoutWidth, "") : "",
   );
 }
 class WelcomeHeader implements Component {
   private resourceReadyTimer: ReturnType<typeof setTimeout> | undefined;
   private resources: WelcomeResources | undefined;
   private notice: string | undefined;
+  private sessions: readonly RecentSession[] = [];
   private cachedWidth: number | undefined;
   private cachedLines: string[] | undefined;
   private readonly bridges = new Map<ResourcePanel, ResourceBridge>();
@@ -1689,21 +1687,23 @@ class WelcomeHeader implements Component {
     if (this.cachedLines && this.cachedWidth === width) {
       return this.cachedLines;
     }
-
-    const resources = this.resources;
-    const lines = renderCenteredWelcome(
-      resources,
-      this.theme,
-      width,
-      this.tip,
-      this.notice,
-      this.username,
-    );
-    if (resources) {
-      this.cachedWidth = width;
-      this.cachedLines = lines;
-    }
+    const lines = renderCenteredWelcome(this.theme, width, {
+      tip: this.tip,
+      username: this.username,
+      notice: this.notice,
+      sessions: this.sessions,
+    });
+    this.cachedWidth = width;
+    this.cachedLines = lines;
     return lines;
+  }
+
+  /** Fills in the `[Recent Sessions]` section once Pi has listed them. */
+  setRecentSessions(sessions: readonly RecentSession[]): void {
+    if (this.disposed || sessions.length === 0) return;
+    this.sessions = sessions;
+    this.clearRenderCache();
+    this.tui.requestRender(true);
   }
 
   invalidate(): void {
@@ -1723,6 +1723,46 @@ class WelcomeHeader implements Component {
 
 function formatModelLabel(model: NonNullable<ExtensionContext["model"]>): string {
   return `${model.provider}/${model.id}`;
+}
+
+/** `3h`-style age for a recent-session row. */
+function formatSessionAge(date: Date): string {
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d`;
+  const months = Math.floor(days / 30);
+  return months < 12 ? `${months}mo` : `${Math.floor(months / 12)}y`;
+}
+
+function sessionTitle(session: SessionInfo): string {
+  const name = session.name?.trim();
+  if (name) return name;
+  const first = session.firstMessage.replace(/\s+/g, " ").trim();
+  return first.length > 0 ? first : "untitled";
+}
+
+/** Most recent sessions in this project, newest first, minus the current one. */
+async function loadRecentSessions(ctx: ExtensionContext): Promise<RecentSession[]> {
+  try {
+    const sessions = await SessionManager.list(
+      ctx.cwd,
+      ctx.sessionManager.getSessionDir(),
+    );
+    const currentId = ctx.sessionManager.getSessionId();
+    return sessions
+      .filter((session) => session.id !== currentId)
+      .slice(0, RECENT_SESSION_LIMIT)
+      .map((session) => ({
+        title: sessionTitle(session),
+        age: formatSessionAge(session.modified),
+      }));
+  } catch {
+    return [];
+  }
 }
 
 function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): void {
@@ -1767,7 +1807,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
         modelText,
       );
     }
-    return new WelcomeHeader(
+    const header = new WelcomeHeader(
       tui,
       theme,
       forceInitialRender,
@@ -1778,6 +1818,8 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
       undefined,
       username,
     );
+    void loadRecentSessions(ctx).then((sessions) => header.setRecentSessions(sessions));
+    return header;
   });
 }
 
