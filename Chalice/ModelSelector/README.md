@@ -1,3 +1,9 @@
+> This is a chalice package, check out github.com/leolastforce/Chalice
+
+> This package is a fork of pi-model-selector-x by Dwsy. It is forked in order to be easily changeable to match the chalice ecosystem, but there aren't many changes right now regarding it.
+
+# Orinal package's README:
+
 # pi-model-selector-x
 
 ModelSelectorX enhances pi's native `/model` selector with a detail pane showing context window, cost, input modalities, API protocol, and reasoning capability.

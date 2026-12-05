@@ -8,34 +8,49 @@ top of it and nothing is renamed or patched.
 Pi keeps its own config directory (`~/.pi/agent`). A distro that depends on Pi cannot claim `.chalice`
 without an upstream hook, so we use Pi's paths everywhere. Chalice-only settings live in Pi's
 
+## Done: packaging
+
+`Chalice/` is 17 npm packages: 11 `@leolastforce/chalice-*` at one shared version, `Chalice/Shared` as a
+code library (`@leolastforce/chalice-shared`, no `pi` manifest), and the six vendored forks renamed under
+the same scope with their upstream names kept (`@leolastforce/pi-subagents`,
+`@leolastforce/pi-hashline-edit-pro`, ...). Each module declares its own `pi.extensions`, assets and runtime
+`dependencies`; Pi host packages are `peerDependencies` with `optional: true`, which Pi never installs.
+Loading a module by directory honours its manifest, so both `pi -e ./Chalice/StatusLine` and
+`pi install ./Chalice/StatusLine` work on their own.
+
+`npm run check:chalice-packages` guards the set: manifest paths must exist, a module that imports
+`chalice-shared` must declare it, and every `chalice-*` must share one version.
+
 ## Left to do
 
-1. **Packaging.** Nine extensions have no `package.json`, and eight files across seven modules import
-   `../Shared/settings.ts` relatively, so installing any one of them alone is broken. `Shared` needs to
-   become a package, those imports need to resolve to it, and `distro/` should become the meta package
-   that pulls the whole set.
-2. **Type coverage.** `distro/tsconfig.json` checks 5 of the 16 extensions (Basics, CodeIndex,
-   Settings, StatusLine, Themes) plus `Shared` against Pi 1.7's real `.d.ts`. The rest, including all
-   vendored ones, are unchecked. `biome.json` ignores `Chalice/**` entirely, so no lint or format either.
-3. **Tests.** No unit tests for any Chalice-owned module. `Shared/settings.ts` writes `settings.json`
-   and deserves them first: merge, legacy fallback, `ribbon` → status line migration, delete semantics,
-   lock contention.
-4. **Working indicator.** The fork's animated working label is the last unported UI feature. Pi exposes
-   `setWorkingIndicator({ frames, intervalMs })` and `setWorkingMessage()`; ~50 lines.
-5. **Settings sections** for the modules still missing one: `PermissionModes` (modes, default mode,
-   cycle order, sandbox, network), `WebAccess`, `SubAgents`, `UndoRedo`, `ActiveTask`, `TestMethods`,
+1. **Installer CLI.** `pi install` takes one source, so a meta package is the wrong answer (its bundled copies
+   can be neither removed nor updated individually). Ship `@leolastforce/chalice` with a `bin` that spawns
+   `pi install npm:@leolastforce/chalice-<module>` per module: `chalice install [module…]`, `chalice list`.
+2. **Publish rehearsal.** `npm pack` each package and install those tarballs into a clean `HOME`. It is the
+   only test of dependency ownership: it proves nothing depends on workspace hoisting. Known risks:
+   SubAgents resolving the Pi package root for spawned children (`resolveInstalledPiPackageRoot`) and the
+   native dependencies (`@lancedb/lancedb`, `@anthropic-ai/sandbox-runtime`, `tree-sitter-wasms`).
+3. **Type coverage.** `distro/tsconfig.json` checks 5 of the 17 packages plus `Shared` against Pi 1.7's real
+   `.d.ts`. Including all of `Chalice/**` reports ~374 errors, but 342 are extensionless relative imports in
+   HashlineEditing under Node16 resolution; the real drift is ~30 (SubAgents `EntryRenderOptions` and readonly
+   arrays, `PermissionModes` importing `Type` from pi-ai, ModelSelector implicit `any`). Vendored modules need
+   their own tsconfig with `moduleResolution: bundler`. `biome.json` ignores `Chalice/**` entirely.
+4. **Settings sections** for the modules still missing one: `PermissionModes` (modes, default mode, cycle
+   order, sandbox, network), `WebAccess`, `SubAgents`, `UndoRedo`, `ActiveTask`, `TestMethods`,
    `HashlineEditing`, `ModelSelector`.
-6. **Hashline grep fallback.** `HashlineEditing/src/grep.ts` calls
-   `require.resolve("@earendil-works/pi-coding-agent/package.json")`, which Pi's `exports` map blocks.
-   Only reachable when `rg` is missing from `PATH` and the agent bin directory.
-7. **Dependency ownership.** The vendored packages resolve their runtime dependencies from this
-   workspace. Each published package has to declare its own.
-
-## Files here
-
-| file | what |
-|---|---|
-| `harness.mjs` | load gate: every extension alone, then all together, conflicts reported |
-| `run-tui.sh` | launches the distro TUI, MCP built-in only |
-| `tsconfig.json` | type-checks extensions against `node_modules` Pi 1.7, not the fork |
-| `package.json` | dependency on the exact Pi version; not yet the meta package |
+5. **Hashline grep fallback.** `HashlineEditing/src/grep.ts` calls
+   `require.resolve("@earendil-works/pi-coding-agent/package.json")`, which Pi's `exports` map blocks. Pi 1.7
+   exports `getPackageDir()`: use it and keep `dist/utils/tools-manager.js` -> `ensureTool("rg", true)`. Only
+   reachable when `rg` is missing from both `PATH` and the agent bin directory.
+6. **Tests.** Ten files (~1300 lines) cover Memory, ConversationHistory, permission modes, ActiveTask and
+   TestMethods, but they live in `packages/coding-agent/test/` and import fork internals (`../../src/...`,
+   `AuthStorage`, `createTestResourceLoader`); two already fail because their fake predates the event bus.
+   Port them next to their modules on the public SDK (`createAgentSessionServices` + `registerFauxProvider`
+   from `pi-ai/compat` + `createEventBus()`), then add the `Shared/settings.ts` tests: merge, legacy fallback,
+   `ribbon` -> status line migration, delete semantics, lock contention.
+7. **Working indicator.** The fork's pulsing dot is the last unported UI feature:
+   `setWorkingIndicator({ frames, intervalMs })` at session start, ~50 lines. Drop this item if the stock
+   spinner is good enough.
+8. **Cutover.** Install the distro as the daily driver, then delete the fork: `packages/*`, `chalice-test.sh`,
+   `mini-test.sh`, `pi-test.*`, `test.sh`, root `tsconfig.json`, `vitest.base.ts`, `.chalice/`. Until this
+   lands, `chalice` and `pi` on `PATH` are both the 1.1.0 fork bundle.
