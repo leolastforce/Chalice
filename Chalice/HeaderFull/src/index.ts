@@ -1194,6 +1194,28 @@ function appendLineOperatorsSection(
   }
 }
 
+/** Lines printed under the banner, which is a square and therefore narrower. */
+function getBrandHeadlines(theme: Theme, username?: string): string[] {
+  const versionSummary = theme.fg(
+    "dim",
+    theme.name ? `v${VERSION} [${theme.name}]` : `v${VERSION}`,
+  );
+  if (!username) return [versionSummary];
+  return [versionSummary, theme.fg("accent", `Welcome back, ${username}`)];
+}
+
+/**
+ * Width of the brand block: the banner column plus whatever the version and
+ * welcome lines need, since those are usually wider than the square logo and
+ * would otherwise be clipped to the banner width by the grid.
+ */
+function getBrandColumnWidth(theme: Theme, username?: string): number {
+  return Math.max(
+    PI_BANNER_WIDTH,
+    ...getBrandHeadlines(theme, username).map((line) => visibleWidth(line)),
+  );
+}
+
 function renderBrandColumn(
   theme: Theme,
   columnWidth: number,
@@ -1211,16 +1233,8 @@ function renderBrandColumn(
     );
   }
   lines.push("");
-  const versionSummary = theme.fg(
-    "dim",
-    theme.name ? `v${VERSION} [${theme.name}]` : `v${VERSION}`,
-  );
-  lines.push(
-    centerBlockLine(versionSummary, visibleWidth(versionSummary), columnWidth),
-  );
-  if (username) {
-    const welcome = theme.fg("accent", `Welcome back, ${username}`);
-    lines.push(centerBlockLine(welcome, visibleWidth(welcome), columnWidth));
+  for (const headline of getBrandHeadlines(theme, username)) {
+    lines.push(centerBlockLine(headline, visibleWidth(headline), columnWidth));
   }
   return lines;
 }
@@ -1267,21 +1281,18 @@ interface GridColumn {
 
 /**
  * Horizontal columns sized to their natural content: the brand keeps its
- * banner width and the resource list keeps at least `MIN_GRID_COLUMN_WIDTH`.
+ * headlines width and the resource list keeps at least `MIN_GRID_COLUMN_WIDTH`.
  */
-function getGridColumns(availableWidth: number): GridColumn[] {
+function getGridColumns(availableWidth: number, brandWidth: number): GridColumn[] {
   const brand: GridColumn = {
     item: "Brand",
-    width: PI_BANNER_WIDTH,
+    width: brandWidth,
     align: "center",
   };
   return [
     {
       item: "Resources",
-      width: Math.max(
-        1,
-        availableWidth - PI_BANNER_WIDTH - GRID_COLUMN_GAP,
-      ),
+      width: Math.max(1, availableWidth - brandWidth - GRID_COLUMN_GAP),
       align: "top",
     },
     brand,
@@ -1354,15 +1365,18 @@ function padToWidth(text: string, width: number): string {
   return clipped + " ".repeat(Math.max(0, width - visibleWidth(clipped)));
 }
 
-const MIN_HORIZONTAL_WIDTH =
-  PI_BANNER_WIDTH +
-  MIN_GRID_COLUMN_WIDTH +
-  GRID_COLUMN_GAP +
-  GRID_INNER_PADDING * 2 +
-  2;
+function getMinHorizontalWidth(brandWidth: number): number {
+  return (
+    brandWidth +
+    MIN_GRID_COLUMN_WIDTH +
+    GRID_COLUMN_GAP +
+    GRID_INNER_PADDING * 2 +
+    2
+  );
+}
 
-function getGridColumnCount(width: number): 1 | 2 {
-  return width >= MIN_HORIZONTAL_WIDTH ? 2 : 1;
+function getGridColumnCount(width: number, brandWidth: number): 1 | 2 {
+  return width >= getMinHorizontalWidth(brandWidth) ? 2 : 1;
 }
 
 export function renderCompactWelcome(
@@ -1428,7 +1442,8 @@ export function renderCenteredWelcome(
   );
   const contentWidth = width - sidePadding * 2;
   const leftPadding = " ".repeat(sidePadding);
-  const columnCount = resources ? getGridColumnCount(contentWidth) : 1;
+  const brandWidth = getBrandColumnWidth(theme, username);
+  const columnCount = resources ? getGridColumnCount(contentWidth, brandWidth) : 1;
   const layoutWidth =
     columnCount === 1
       ? Math.min(MAX_STACKED_COLUMN_WIDTH, contentWidth)
@@ -1437,7 +1452,7 @@ export function renderCenteredWelcome(
   const lines =
     resources && columnCount > 1
       ? renderInfoFrame(
-        renderGridWelcome(theme, getGridColumns(availableWidth), tip, username).map(
+        renderGridWelcome(theme, getGridColumns(availableWidth, brandWidth), tip, username).map(
           (line) => " ".repeat(GRID_INNER_PADDING) + line,
         ),
         theme,
