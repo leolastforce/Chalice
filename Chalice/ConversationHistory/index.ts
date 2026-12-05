@@ -7,7 +7,7 @@ import {
 	type ChaliceSettingsSection,
 	readChaliceSettings,
 	registerChaliceSettingsSection,
-} from "../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 import { HISTORY_MAX_RESULTS, readHistoryReference, searchHistory, type HistoryReference } from "./search.ts";
 
 function enabled(ctx: ExtensionContext): boolean {

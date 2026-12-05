@@ -26,7 +26,7 @@ import {
   getUsername as readUsername,
   readChaliceSettings,
   registerChaliceSettingsSection,
-} from "../../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 
 export const WELCOME_SIDE_PADDING = 4;
 type HeaderBannerMode = "full" | "simple" | "compact" | "none";

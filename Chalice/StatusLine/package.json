@@ -1,12 +1,18 @@
 {
 	"name": "@leolastforce/chalice-status-line",
 	"version": "0.1.0",
-	"description": "One flat status line under the input: mode, cwd, git branch, model, cost and context usage",
+	"description": "Chalice module for the status line under the input bar",
 	"type": "module",
 	"license": "MIT",
-	"keywords": ["pi-package"],
+	"keywords": ["chalice", "pi-package"],
 	"pi": {
 		"extensions": ["./index.ts"]
+	},
+	"dependencies": {
+		"@leolastforce/chalice-shared": "0.1.0"
+	},
+	"publishConfig": {
+		"access": "public"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",

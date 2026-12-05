@@ -1,6 +1,6 @@
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { StatusLineLayout, StatusLineSegmentKey } from "../Shared/settings.ts";
+import type { StatusLineLayout, StatusLineSegmentKey } from "@leolastforce/chalice-shared";
 
 export type { StatusLineSegmentKey };
 

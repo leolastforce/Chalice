@@ -1,8 +1,8 @@
 {
-  "name": "pi-hashline-edit-pro",
+  "name": "@leolastforce/chalice-hashline-edit",
   "version": "4.4.0",
   "type": "module",
-  "description": "Hash-anchored read/replace/insert/grep tools for pi-coding-agent. Every line gets a unique 4-char tokenizer-friendly anchor that stays stable across edits; stale or ambiguous anchors are rejected, never fuzzy-matched. Undo persists across restarts.",
+  "description": "[ORIGINAL EXTENSION: pi-hashline-edit-pro (v4.4.0)] Chalice module for anchor based edits",
   "main": "index.ts",
   "repository": {
     "type": "git",
@@ -10,6 +10,7 @@
   },
   "author": "pi-hashline-edit-pro contributors",
   "keywords": [
+    "chalice",
     "pi-package",
     "pi",
     "coding-agent",
@@ -41,12 +42,15 @@
   "dependencies": {
     "diff": "^9.0.0",
     "file-type": "^22.0.2",
-    "typebox": "^1.3.7",
     "xxhash-wasm": "^1.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=0.84.0",
-    "@earendil-works/pi-tui": "*"
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
   },
   "engines": {
     "node": ">=22.19.0"

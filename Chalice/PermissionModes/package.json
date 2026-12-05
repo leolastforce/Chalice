@@ -1,0 +1,48 @@
+{
+	"name": "@leolastforce/chalice-permission-modes",
+	"version": "0.1.0",
+	"description": "[ORIGINAL EXTENSION: wynainfo/pi-permission-modes] Chalice module for permission modes",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"chalice",
+		"pi-package"
+	],
+	"dependencies": {
+		"@anthropic-ai/sandbox-runtime": "0.0.81",
+		"web-tree-sitter": "0.20.8"
+	},
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"files": [
+		"src",
+		"schemas",
+		"defaults-history.json",
+		"permission-mode.defaults.json"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*",
+		"@earendil-works/pi-ai": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		},
+		"@earendil-works/pi-tui": {
+			"optional": true
+		},
+		"@earendil-works/pi-ai": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

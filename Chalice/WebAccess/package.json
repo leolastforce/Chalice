@@ -1,9 +1,10 @@
 {
-  "name": "@tian.zuo/pi-web-search",
+  "name": "@leolastforce/chalice-web-search",
   "version": "0.9.0",
-  "description": "Web search and fetch with configurable fallback order across OpenAI, Exa, Tavily, Firecrawl, Monid, Ollama, and direct HTTP.",
+  "description": "[ORIGINAL EXTENSION: TianZuo555/pi-web-search] Chalice module for web search",
   "type": "module",
   "keywords": [
+    "chalice",
     "pi",
     "pi-package",
     "pi-extension",

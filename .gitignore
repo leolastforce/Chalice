@@ -55,6 +55,7 @@ collect.sh
 packages/agent/docs/extensions/pi-server-artifact/index.md
 
 # Chalice
+.chalice/code-index.json
 /plan
 .vscode
 .idea

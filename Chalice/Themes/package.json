@@ -1,0 +1,34 @@
+{
+	"name": "@leolastforce/chalice-themes",
+	"version": "0.1.0",
+	"description": "Chalice module for the chalice theme pack",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"chalice",
+		"pi-package"
+	],
+	"pi": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"files": [
+		"index.ts",
+		"themes"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

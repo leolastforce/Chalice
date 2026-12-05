@@ -1,0 +1,22 @@
+{
+	"name": "@leolastforce/chalice-shared",
+	"version": "0.1.0",
+	"description": "Chalice lib for settings storage and shared helpers used by Chalice modules.",
+	"type": "module",
+	"license": "MIT",
+	"exports": {
+		".": "./settings.ts"
+	},
+	"types": "./settings.ts",
+	"files": [
+		"settings.ts"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		}
+	}
+}

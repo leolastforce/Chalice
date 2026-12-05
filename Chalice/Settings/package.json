@@ -1,0 +1,40 @@
+{
+	"name": "@leolastforce/chalice-settings",
+	"version": "0.1.0",
+	"description": "Chalice module for the /chalicesettings hub that collects sections registered by other Chalice modules to be a settings manager.",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"chalice",
+		"pi-package"
+	],
+	"dependencies": {
+		"@leolastforce/chalice-shared": "0.1.0"
+	},
+	"pi": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"files": [
+		"index.ts"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		},
+		"@earendil-works/pi-tui": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

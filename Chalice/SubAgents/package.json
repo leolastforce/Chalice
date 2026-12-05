@@ -1,8 +1,7 @@
 {
-  "name": "pi-subagents",
+  "name": "@leolastforce/chalice-subagents",
   "version": "0.75.0",
-  "private": true,
-  "description": "Pi extension for single-agent delegation and scripted multi-agent workflows",
+  "description": "[ORIGINAL EXTENSION: nicobailon/pi-subagents] Chalice module for subagents",
   "author": "Nico Bailon",
   "license": "MIT",
   "type": "module",
@@ -33,6 +32,7 @@
     "url": "https://github.com/nicobailon/pi-subagents/issues"
   },
   "keywords": [
+    "chalice",
     "pi-package",
     "pi",
     "pi-coding-agent",
@@ -75,6 +75,9 @@
     "prompts": [
       "./prompts"
     ]
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "@earendil-works/pi-agent-core": "*",

@@ -6,7 +6,7 @@ import {
 	registerChaliceSettingsSection,
 	STATUS_LINE_SEGMENTS,
 	type StatusLineSegmentKey,
-} from "../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 import { StatusFooterComponent } from "./footer.ts";
 import { formatCwd, readGitBranch } from "./git.ts";
 import { StatusLineComponent, type StatusLineSnapshot } from "./status-line.ts";

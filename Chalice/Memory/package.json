@@ -1,0 +1,47 @@
+{
+	"name": "@leolastforce/chalice-memory",
+	"version": "0.1.0",
+	"description": "Chalice module for agent memory entries and memory system",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"chalice",
+		"pi-package"
+	],
+	"dependencies": {
+		"@leolastforce/chalice-shared": "0.1.0"
+	},
+	"pi": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"files": [
+		"index.ts",
+		"privacy.ts",
+		"selection.ts",
+		"store.ts"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-ai": "*",
+		"typebox": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		},
+		"@earendil-works/pi-ai": {
+			"optional": true
+		},
+		"typebox": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

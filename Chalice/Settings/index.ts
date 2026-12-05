@@ -14,7 +14,7 @@ import {
 	collectChaliceSettingsSections,
 	readChaliceSetting,
 	updateChaliceSetting,
-} from "../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 
 /** Current display value for one settings item. */
 function displayValue(ctx: ExtensionContext, item: ChaliceSettingItem): string {

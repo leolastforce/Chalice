@@ -6,7 +6,7 @@ import {
 	type ChaliceSettingsSection,
 	readChaliceSettings,
 	registerChaliceSettingsSection,
-} from "../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 import { MEMORY_MAX_BYTES, MEMORY_MAX_ENTRIES, selectMemories } from "./selection.ts";
 import { MemoryStore } from "./store.ts";
 

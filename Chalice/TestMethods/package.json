@@ -1,0 +1,33 @@
+{
+	"name": "@leolastforce/chalice-test-methods",
+	"version": "0.1.0",
+	"description": "Chalice module for the simple and soon to be hated TESTMETHODS.md feature",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"chalice",
+		"pi-package"
+	],
+	"pi": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"files": [
+		"index.ts"
+	],
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

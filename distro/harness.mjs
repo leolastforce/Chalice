@@ -1,29 +1,31 @@
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const extensions = [
-	["HashlineEditing", "Chalice/HashlineEditing/index.ts"],
-	["CodeIndex", "Chalice/CodeIndex/index.ts"],
-	["PermissionModes", "Chalice/PermissionModes/src/index.ts"],
-	["ActiveTask", "Chalice/ActiveTask/index.ts"],
-	["TestMethods", "Chalice/TestMethods/index.ts"],
-	["HeaderFull", "Chalice/HeaderFull/src/index.ts"],
-	["WebAccess", "Chalice/WebAccess/index.ts"],
-	["ModelSelector", "Chalice/ModelSelector/model-selector-x.ts"],
-	["UndoRedo", "Chalice/UndoRedo/index.ts"],
-	["SubAgents", "Chalice/SubAgents/index.ts"],
-	["Memory", "Chalice/Memory/index.ts"],
-	["ConversationHistory", "Chalice/ConversationHistory/index.ts"],
-	["Basics", "Chalice/Basics/index.ts"],
-	["Themes", "Chalice/Themes/index.ts"],
-	["Settings", "Chalice/Settings/index.ts"],
-	["StatusLine", "Chalice/StatusLine/index.ts"],
-];
+// One entry per installable package. Loading by directory exercises the `pi`
+// manifest in each package.json, which is what users get from npm.
+const packages = [
+	"HashlineEditing",
+	"CodeIndex",
+	"PermissionModes",
+	"ActiveTask",
+	"TestMethods",
+	"HeaderFull",
+	"WebAccess",
+	"ModelSelector",
+	"UndoRedo",
+	"SubAgents",
+	"Memory",
+	"ConversationHistory",
+	"Basics",
+	"Themes",
+	"Settings",
+	"StatusLine",
+].map((name) => [name, join(repoRoot, "Chalice", name)]);
 
 const workDir = await mkdtemp(join(tmpdir(), "chalice-spike-"));
 const cwd = join(workDir, "cwd");
@@ -31,19 +33,25 @@ const agentDir = join(workDir, "agent");
 await mkdir(cwd, { recursive: true });
 await mkdir(agentDir, { recursive: true });
 
-function summarize(name, path, result) {
-	const extension = result.extensions[0];
+/** Extension paths load relative to the package directory; report them that way. */
+function labelOf(extension) {
+	const path = extension.path ?? extension.sourceInfo?.path;
+	return path ? relative(repoRoot, path) : "?";
+}
+
+function summarize(name, dir, result) {
 	return {
 		name,
-		path,
-		loaded: Boolean(extension),
+		path: relative(repoRoot, dir),
+		loaded: result.extensions.length > 0,
 		errors: result.errors.map((entry) => entry.error),
 		warnings: (result.warnings ?? []).map((entry) => entry.warning),
-		tools: extension ? [...extension.tools.keys()] : [],
-		commands: extension ? [...extension.commands.keys()] : [],
-		flags: extension ? [...extension.flags.keys()] : [],
-		shortcuts: extension ? [...extension.shortcuts.keys()] : [],
-		handlers: extension ? [...extension.handlers.keys()] : [],
+		extensions: result.extensions.map(labelOf),
+		tools: result.extensions.flatMap((extension) => [...extension.tools.keys()]),
+		commands: result.extensions.flatMap((extension) => [...extension.commands.keys()]),
+		flags: result.extensions.flatMap((extension) => [...extension.flags.keys()]),
+		shortcuts: result.extensions.flatMap((extension) => [...extension.shortcuts.keys()]),
+		handlers: result.extensions.flatMap((extension) => [...extension.handlers.keys()]),
 	};
 }
 
@@ -55,18 +63,19 @@ async function load(paths) {
 }
 
 const rows = [];
-for (const [name, relativePath] of extensions) {
+for (const [name, dir] of packages) {
 	const started = Date.now();
 	try {
-		const result = await load([join(repoRoot, relativePath)]);
-		rows.push({ ...summarize(name, relativePath, result), ms: Date.now() - started });
+		const result = await load([dir]);
+		rows.push({ ...summarize(name, dir, result), ms: Date.now() - started });
 	} catch (error) {
 		rows.push({
 			name,
-			path: relativePath,
+			path: relative(repoRoot, dir),
 			loaded: false,
 			errors: [error instanceof Error ? (error.stack ?? error.message) : String(error)],
 			warnings: [],
+			extensions: [],
 			tools: [],
 			commands: [],
 			flags: [],
@@ -79,7 +88,7 @@ for (const [name, relativePath] of extensions) {
 
 for (const row of rows) {
 	const status = row.loaded && row.errors.length === 0 ? "OK" : "FAIL";
-	console.log(`\n=== ${row.name} [${status}] ${row.ms}ms`);
+	console.log(`\n=== ${row.name} [${status}] ${row.ms}ms  ${row.extensions.join(", ")}`);
 	if (!row.loaded && row.errors.length === 0) console.log("  no extension returned");
 	for (const error of row.errors) console.log(`  error: ${error.split("\n").slice(0, 6).join("\n         ")}`);
 	for (const warning of row.warnings) console.log(`  warning: ${warning}`);
@@ -91,36 +100,41 @@ for (const row of rows) {
 }
 
 const failed = rows.filter((row) => !row.loaded || row.errors.length > 0);
-console.log(`\n${rows.length - failed.length}/${rows.length} extensions loaded individually without errors.`);
+console.log(`\n${rows.length - failed.length}/${rows.length} packages loaded individually without errors.`);
 
 console.log("\n=== combined load");
 try {
-	const combined = await load(extensions.map(([, relativePath]) => join(repoRoot, relativePath)));
+	const combined = await load(packages.map(([, dir]) => dir));
 	for (const error of combined.errors) console.log(`  error: ${error.error.split("\n")[0]}`);
 	for (const warning of combined.warnings ?? []) console.log(`  warning: ${warning.warning}`);
 	const owners = new Map();
-	for (const [name, relativePath] of extensions) {
-		const extension = combined.extensions.find((entry) => resolve(entry.path) === join(repoRoot, relativePath));
-		if (!extension) {
+	for (const [name, dir] of packages) {
+		const owned = combined.extensions.filter((entry) => {
+			const path = entry.path ?? entry.sourceInfo?.path;
+			return path ? resolve(path).startsWith(resolve(dir)) : false;
+		});
+		if (owned.length === 0) {
 			console.log(`  missing: ${name}`);
 			continue;
 		}
-		for (const [kind, map] of [
-			["tool", extension.tools],
-			["command", extension.commands],
-			["flag", extension.flags],
-			["shortcut", extension.shortcuts],
-		]) {
-			for (const key of map.keys()) {
-				const id = `${kind}:${key}`;
-				const previous = owners.get(id);
-				if (previous) console.log(`  conflict: ${id} in ${previous} and ${name}`);
-				else owners.set(id, name);
+		for (const extension of owned) {
+			for (const [kind, map] of [
+				["tool", extension.tools],
+				["command", extension.commands],
+				["flag", extension.flags],
+				["shortcut", extension.shortcuts],
+			]) {
+				for (const key of map.keys()) {
+					const id = `${kind}:${key}`;
+					const previous = owners.get(id);
+					if (previous) console.log(`  conflict: ${id} in ${previous} and ${name}`);
+					else owners.set(id, name);
+				}
 			}
 		}
 	}
 	console.log(
-		`  ${combined.extensions.length}/${extensions.length} extensions loaded, ${combined.errors.length} errors, ${(combined.warnings ?? []).length} warnings.`,
+		`  ${combined.extensions.length}/${packages.length} extensions loaded, ${combined.errors.length} errors, ${(combined.warnings ?? []).length} warnings.`,
 	);
 } catch (error) {
 	console.log(`  failed: ${error instanceof Error ? error.message : String(error)}`);

@@ -9,7 +9,7 @@ import {
 	registerChaliceSettingsSection,
 	type ChaliceSettingsSection,
 	updateChaliceSettings,
-} from "../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 
 const PROFILE_SECTION: ChaliceSettingsSection = {
 	id: "profile",

@@ -3,7 +3,7 @@ import {
 	type ChaliceCustomSetting,
 	type ChaliceSettingsSection,
 	registerChaliceSettingsSection,
-} from "../../Shared/settings.ts";
+} from "@leolastforce/chalice-shared";
 import { INDEX_AFFECTING_KEYS, PROVIDER_PRESETS, readGlobalConfigSync, saveGlobalConfig } from "./config.ts";
 import type { GlobalConfig, ProviderId } from "./types.ts";
 
