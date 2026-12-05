@@ -1543,8 +1543,7 @@ class WelcomeHeader implements Component {
     this.username = username;
     this.simple = simple;
     this.tip = hidden || compact ? "" : takeNextTip(loadWelcomeConfig());
-    // Simple renders no resource summary, so Pi's native panel stays as it is.
-    if (this.simple) return;
+    // Simple captures resources only to detach Pi's native zone; it renders no summary.
     // session_start runs just before Pi populates its loaded-resource panel.
     this.resourceReadyTimer = setTimeout(
       () => this.captureResourcesWhenReady(forceInitialRender, 0),
