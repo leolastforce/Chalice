@@ -21,6 +21,7 @@ import {
 import {
   CHALICE_SETTINGS_EVENT,
   type ChaliceSettingsSection,
+  type LogoColorMode,
   getUsername as readUsername,
   readChaliceSettings,
   registerChaliceSettingsSection,
@@ -145,6 +146,10 @@ function loadHeaderBannerMode(ctx: ExtensionContext): HeaderBannerMode {
   return readChaliceSettings(ctx).headerBanner;
 }
 
+function loadLogoColor(ctx: ExtensionContext): LogoColorMode {
+  return readChaliceSettings(ctx).logoColor;
+}
+
 function loadUsername(ctx: ExtensionContext): string | undefined {
   return readUsername(readChaliceSettings(ctx));
 }
@@ -168,6 +173,19 @@ const HEADER_SECTION: ChaliceSettingsSection = {
       ],
       defaultValue: "full",
     },
+    {
+      id: "logo-color",
+      type: "enum",
+      key: "logoColor",
+      label: "Logo color",
+      options: [
+        { value: "gradient", label: "Gradient" },
+        { value: "accent", label: "Accent" },
+        { value: "white", label: "White" },
+        { value: "pi", label: "Pi" },
+      ],
+      defaultValue: "gradient",
+    },
   ],
 };
 
@@ -189,30 +207,83 @@ const PI_BANNER1 = [
 
 const PI_BANNER_WIDTH = Math.max(...PI_BANNER.map((line) => visibleWidth(line)));
 
+type Rgb = readonly [number, number, number];
+/** Pi's brand colors, fixed across themes like Pi's own logo. */
+const PI_LOGO_CORAL: Rgb = [228, 138, 122];
+const PI_LOGO_BLUE: Rgb = [79, 142, 179];
+const PI_LOGO_YELLOW: Rgb = [234, 182, 93];
+const WHITE: Rgb = [246, 246, 246];
+
+/** Blend two colors; `t` runs 0 (from) to 1 (to). */
+function blendRgb(from: Rgb, to: Rgb, t: number): Rgb {
+  return [
+    Math.round(from[0] + (to[0] - from[0]) * t),
+    Math.round(from[1] + (to[1] - from[1]) * t),
+    Math.round(from[2] + (to[2] - from[2]) * t),
+  ];
+}
+
+/**
+ * Pi's brand ramp: coral, blue, yellow with blue pinned at the halfway point.
+ * `t` runs 0 (coral) through 0.5 (blue) to 1 (yellow).
+ */
+function piBrandRgb(t: number): Rgb {
+  const clamped = Math.min(1, Math.max(0, t));
+  return clamped <= 0.5
+    ? blendRgb(PI_LOGO_CORAL, PI_LOGO_BLUE, clamped * 2)
+    : blendRgb(PI_LOGO_BLUE, PI_LOGO_YELLOW, (clamped - 0.5) * 2);
+}
+
+function rgbFgAnsi(rgb: Rgb, text: string): string {
+  return `\x1b[38;2;${rgb[0]};${rgb[1]};${rgb[2]}m${text}\x1b[39m`;
+}
+
+/** The theme accent as RGB, or undefined when the terminal theme is not 24-bit. */
+function accentRgb(theme: Theme): Rgb | undefined {
+  const match = theme.getFgAnsi("accent").match(/^\x1b\[38;2;(\d+);(\d+);(\d+)m$/);
+  if (!match) return undefined;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/** Tint one banner line according to the `logoColor` setting. */
 function colorizeBannerLine(
   theme: Theme,
   text: string,
   index: number,
   lineCount: number,
+  logoColor: LogoColorMode,
 ): string {
-  const accentAnsi = theme.getFgAnsi("accent");
-  const match = accentAnsi.match(/^\x1b\[38;2;(\d+);(\d+);(\d+)m$/);
-  if (!match) return theme.fg("accent", text);
-
-  const accent = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (logoColor === "white") return rgbFgAnsi(WHITE, text);
   const progress = lineCount <= 1 ? 0.5 : index / (lineCount - 1);
+  if (logoColor === "pi") {
+    // Follow the main diagonal instead of dropping straight down, so the three
+    // brand colors split the logo into triangles with blue on the anti-diagonal.
+    const vertical = lineCount <= 1 ? 0.5 : index / (lineCount - 1) / 2;
+    let line = "";
+    for (let column = 0; column < text.length; column += 1) {
+      const character = text[column] ?? " ";
+      if (character === " ") {
+        line += character;
+        continue;
+      }
+      const diagonal = vertical + column / Math.max(1, PI_BANNER_WIDTH - 1) / 2;
+      line += rgbFgAnsi(piBrandRgb(diagonal), character);
+    }
+    return line;
+  }
+  const accent = accentRgb(theme);
+  if (logoColor === "accent" || !accent) return theme.fg("accent", text);
+
   const centerDistance = Math.abs(progress * 2 - 1);
   const brightness = 0.72 + (1 - centerDistance) * 0.25;
-  const rgb = accent.map((channel) =>
+  const tint = (channel: number) =>
     Math.round(
       brightness <= 1
         ? channel * brightness
         : channel + (255 - channel) * (brightness - 1),
-    ),
-  );
-  return `\x1b[38;2;${rgb[0]};${rgb[1]};${rgb[2]}m${text}\x1b[39m`;
+    );
+  return rgbFgAnsi([tint(accent[0]), tint(accent[1]), tint(accent[2])], text);
 }
-
 
 type WelcomeSection = "Context" | "Skills" | "Prompts" | "Extensions";
 const WELCOME_SECTIONS: readonly WelcomeSection[] = [
@@ -242,6 +313,7 @@ interface WelcomeContent {
   username?: string;
   notice?: string;
   sessions: readonly RecentSession[];
+  logoColor: LogoColorMode;
 }
 
 export interface WelcomeResources {
@@ -1225,9 +1297,9 @@ function getBrandHeadlines(theme: Theme, username?: string): string[] {
 }
 
 /**
- * Width of the brand block: the banner column plus whatever the version and
- * welcome lines need, since those are usually wider than the square logo and
- * would otherwise be clipped to the banner width by the grid.
+ * Width of the brand block: the logo column plus whatever the version and
+ * welcome lines need, since those are usually wider than the logo and would
+ * otherwise be clipped to the logo width by the grid.
  */
 function getBrandColumnWidth(theme: Theme, username?: string): number {
   return Math.max(
@@ -1239,12 +1311,13 @@ function getBrandColumnWidth(theme: Theme, username?: string): number {
 function renderBrandColumn(
   theme: Theme,
   columnWidth: number,
+  logoColor: LogoColorMode,
   username?: string,
 ): string[] {
   const lines: string[] = [];
   for (const [index, bannerLine] of PI_BANNER.entries()) {
     const logo = theme.bold(
-      colorizeBannerLine(theme, bannerLine, index, PI_BANNER.length),
+      colorizeBannerLine(theme, bannerLine, index, PI_BANNER.length, logoColor),
     );
     lines.push(
       columnWidth >= PI_BANNER_WIDTH
@@ -1332,9 +1405,14 @@ function renderColumnLayout(
   brandWidth: number,
   resourceLines: readonly string[],
   resourceWidth: number,
-  username?: string,
+  content: WelcomeContent,
 ): string[] {
-  const brand = renderBrandColumn(theme, brandWidth, username);
+  const brand = renderBrandColumn(
+    theme,
+    brandWidth,
+    content.logoColor,
+    content.username,
+  );
   const rowCount = Math.max(brand.length, resourceLines.length);
   const brandTop = Math.max(0, Math.floor((rowCount - brand.length) / 2));
   const divider = theme.fg("accent", COLUMN_DIVIDER);
@@ -1351,7 +1429,12 @@ function renderStackedLayout(
   innerWidth: number,
   content: WelcomeContent,
 ): string[] {
-  const lines = renderBrandColumn(theme, innerWidth, content.username);
+  const lines = renderBrandColumn(
+    theme,
+    innerWidth,
+    content.logoColor,
+    content.username,
+  );
   lines.push(
     "",
     theme.fg("muted", "─".repeat(innerWidth)),
@@ -1424,9 +1507,10 @@ export function renderSimpleWelcome(
   width: number,
   tip: string,
   username?: string,
+  logoColor: LogoColorMode = "gradient",
 ): string[] {
   if (width <= 0) return [];
-  const lines = renderBrandColumn(theme, width, username);
+  const lines = renderBrandColumn(theme, width, logoColor, username);
   if (!tip) return lines;
   const tipLines = wrapPrefixed(
     theme.fg("accent", "Tip: "),
@@ -1472,7 +1556,7 @@ export function renderCenteredWelcome(
       brandWidth,
       resourceLines,
       resourceWidth,
-      content.username,
+      content,
     );
     innerWidth = brandWidth + COLUMN_DIVIDER_WIDTH + resourceWidth;
   } else {
@@ -1515,6 +1599,7 @@ class WelcomeHeader implements Component {
   private readonly username: string | undefined;
   private readonly modelText: string | undefined;
   private readonly tip: string;
+  private readonly logoColor: LogoColorMode;
 
   private readonly tui: TUI;
   private readonly theme: Theme;
@@ -1530,6 +1615,7 @@ class WelcomeHeader implements Component {
     modelText: string | undefined = undefined,
     username: string | undefined = undefined,
     simple = false,
+    logoColor: LogoColorMode = "gradient",
   ) {
     this.tui = tui;
     this.theme = theme;
@@ -1540,6 +1626,7 @@ class WelcomeHeader implements Component {
     this.modelText = modelText;
     this.username = username;
     this.simple = simple;
+    this.logoColor = logoColor;
     this.tip = hidden || compact ? "" : takeNextTip(loadWelcomeConfig());
     // Simple captures resources only to detach Pi's native zone; it renders no summary.
     // session_start runs just before Pi populates its loaded-resource panel.
@@ -1673,7 +1760,13 @@ class WelcomeHeader implements Component {
   render(width: number): string[] {
     if (this.hidden) return [];
     if (this.simple) {
-      return renderSimpleWelcome(this.theme, width, this.tip, this.username);
+      return renderSimpleWelcome(
+        this.theme,
+        width,
+        this.tip,
+        this.username,
+        this.logoColor,
+      );
     }
     if (this.compact) {
       return renderCompactWelcome(
@@ -1692,6 +1785,7 @@ class WelcomeHeader implements Component {
       username: this.username,
       notice: this.notice,
       sessions: this.sessions,
+      logoColor: this.logoColor,
     });
     this.cachedWidth = width;
     this.cachedLines = lines;
@@ -1773,6 +1867,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
   const directory = ctx.cwd;
   const modelText = ctx.model ? formatModelLabel(ctx.model) : undefined;
   const username = loadUsername(ctx);
+  const logoColor = loadLogoColor(ctx);
   // The factory reads the persisted Welcome/Header banner type at construction, so
   // recreating the header after a /chalicesettings change applies the new value without
   // waiting for the next session start.
@@ -1793,6 +1888,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
         undefined,
         username,
         true,
+        logoColor,
       );
     }
     if (mode === "compact") {
@@ -1817,6 +1913,8 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
       "",
       undefined,
       username,
+      false,
+      logoColor,
     );
     void loadRecentSessions(ctx).then((sessions) => header.setRecentSessions(sessions));
     return header;

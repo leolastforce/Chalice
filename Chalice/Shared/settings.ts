@@ -13,6 +13,8 @@ export const CHALICE_SETTINGS_EVENT = "chalice:settings-changed";
 export const CHALICE_SETTINGS_COLLECT_EVENT = "chalice:settings:collect";
 
 export type HeaderBannerMode = "full" | "simple" | "compact" | "none";
+/** How the header logo is colored: accent gradient, flat accent, white, or Pi's own mark. */
+export type LogoColorMode = "gradient" | "accent" | "white" | "pi";
 export type StatusLineLayout = "left" | "center" | "right";
 
 export interface StatusLineSettings {
@@ -30,6 +32,7 @@ export interface ChaliceSettings {
 	username?: string;
 	usernameEnabled?: boolean;
 	headerBanner?: HeaderBannerMode;
+	logoColor?: LogoColorMode;
 	memorySaving?: boolean;
 	conversationSearch?: boolean;
 	statusLine?: StatusLineSettings;
@@ -46,6 +49,7 @@ export interface ResolvedChaliceSettings {
 	username: string | undefined;
 	usernameEnabled: boolean;
 	headerBanner: HeaderBannerMode;
+	logoColor: LogoColorMode;
 	memorySaving: boolean;
 	conversationSearch: boolean;
 	statusLine: ResolvedStatusLineSettings;
@@ -150,6 +154,7 @@ export const CHALICE_DEFAULTS: ResolvedChaliceSettings = {
 	username: undefined,
 	usernameEnabled: true,
 	headerBanner: "full",
+	logoColor: "gradient",
 	memorySaving: true,
 	conversationSearch: true,
 	statusLine: {
@@ -178,6 +183,12 @@ function normalizeBanner(value: unknown): HeaderBannerMode {
 	return value === "full" || value === "simple" || value === "compact" || value === "none"
 		? value
 		: CHALICE_DEFAULTS.headerBanner;
+}
+
+function normalizeLogoColor(value: unknown): LogoColorMode {
+	return value === "gradient" || value === "accent" || value === "white" || value === "pi"
+		? value
+		: CHALICE_DEFAULTS.logoColor;
 }
 
 function normalizeLayout(value: unknown): StatusLineLayout {
@@ -251,6 +262,7 @@ export function resolveChaliceSettings(settings: Record<string, unknown>): Resol
 			booleanValue(settings.usernameEnabled, CHALICE_DEFAULTS.usernameEnabled),
 		),
 		headerBanner: normalizeBanner(raw.headerBanner ?? settings.headerBanner),
+		logoColor: normalizeLogoColor(raw.logoColor ?? settings.logoColor),
 		memorySaving: booleanValue(
 			raw.memorySaving,
 			booleanValue(settings.chaliceMemorySaving, CHALICE_DEFAULTS.memorySaving),
@@ -413,6 +425,7 @@ const LEGACY_TOP_LEVEL_KEYS: Record<string, string> = {
 	username: "username",
 	usernameEnabled: "usernameEnabled",
 	headerBanner: "headerBanner",
+	logoColor: "logoColor",
 	memorySaving: "chaliceMemorySaving",
 	conversationSearch: "chaliceConversationSearch",
 };
