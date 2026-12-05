@@ -12,7 +12,7 @@ export const CHALICE_SETTINGS_EVENT = "chalice:settings-changed";
 /** Extensions announce their settings sections on this channel. */
 export const CHALICE_SETTINGS_COLLECT_EVENT = "chalice:settings:collect";
 
-export type HeaderBannerMode = "full" | "compact" | "none";
+export type HeaderBannerMode = "full" | "simple" | "compact" | "none";
 export type StatusLineLayout = "left" | "center" | "right";
 
 export interface StatusLineSettings {
@@ -175,7 +175,9 @@ function booleanValue(value: unknown, fallback: boolean): boolean {
 }
 
 function normalizeBanner(value: unknown): HeaderBannerMode {
-	return value === "full" || value === "compact" || value === "none" ? value : CHALICE_DEFAULTS.headerBanner;
+	return value === "full" || value === "simple" || value === "compact" || value === "none"
+		? value
+		: CHALICE_DEFAULTS.headerBanner;
 }
 
 function normalizeLayout(value: unknown): StatusLineLayout {

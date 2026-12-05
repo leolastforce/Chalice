@@ -25,7 +25,7 @@ import {
 } from "../../Shared/settings.ts";
 
 export const WELCOME_SIDE_PADDING = 4;
-type HeaderBannerMode = "full" | "compact" | "none";
+type HeaderBannerMode = "full" | "simple" | "compact" | "none";
 const MAX_STACKED_COLUMN_WIDTH = 80;
 const MIN_GRID_COLUMN_WIDTH = 40;
 const GRID_COLUMN_GAP = 4;
@@ -159,6 +159,7 @@ const HEADER_SECTION: ChaliceSettingsSection = {
       label: "Banner",
       options: [
         { value: "full", label: "Full" },
+        { value: "simple", label: "Simple" },
         { value: "compact", label: "Compact" },
         { value: "none", label: "None" },
       ],
@@ -1427,6 +1428,31 @@ export function renderCompactWelcome(
   ];
 }
 
+/**
+ * Banner, version, welcome, and the tip, all centered on the terminal with no
+ * frame and no resource summary.
+ */
+export function renderSimpleWelcome(
+  theme: Theme,
+  width: number,
+  tip: string,
+  username?: string,
+): string[] {
+  if (width <= 0) return [];
+  const lines = renderBrandColumn(theme, width, username);
+  if (!tip) return lines;
+  const tipLines = wrapPrefixed(
+    theme.fg("accent", "Tip: "),
+    theme.fg("dim", tip),
+    Math.max(1, Math.min(width, MAX_STACKED_COLUMN_WIDTH)),
+  );
+  // Center the wrapped tip as one block so its hanging indent survives.
+  const tipOffset = " ".repeat(
+    Math.max(0, Math.floor((width - Math.max(...tipLines.map(visibleWidth))) / 2)),
+  );
+  return [...lines, "", ...tipLines.map((line) => tipOffset + line)];
+}
+
 export function renderCenteredWelcome(
   resources: WelcomeResources | undefined,
   theme: Theme,
@@ -1486,6 +1512,7 @@ class WelcomeHeader implements Component {
   private healthController: AbortController | undefined;
   private readonly hidden: boolean;
   private readonly compact: boolean;
+  private readonly simple: boolean;
   private readonly directory: string;
   private readonly username: string | undefined;
   private readonly modelText: string | undefined;
@@ -1504,6 +1531,7 @@ class WelcomeHeader implements Component {
     directory = "",
     modelText: string | undefined = undefined,
     username: string | undefined = undefined,
+    simple = false,
   ) {
     this.tui = tui;
     this.theme = theme;
@@ -1513,7 +1541,10 @@ class WelcomeHeader implements Component {
     this.directory = directory;
     this.modelText = modelText;
     this.username = username;
+    this.simple = simple;
     this.tip = hidden || compact ? "" : takeNextTip(loadWelcomeConfig());
+    // Simple renders no resource summary, so Pi's native panel stays as it is.
+    if (this.simple) return;
     // session_start runs just before Pi populates its loaded-resource panel.
     this.resourceReadyTimer = setTimeout(
       () => this.captureResourcesWhenReady(forceInitialRender, 0),
@@ -1644,6 +1675,9 @@ class WelcomeHeader implements Component {
 
   render(width: number): string[] {
     if (this.hidden) return [];
+    if (this.simple) {
+      return renderSimpleWelcome(this.theme, width, this.tip, this.username);
+    }
     if (this.compact) {
       return renderCompactWelcome(
         this.theme,
@@ -1707,6 +1741,20 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
     const mode = loadHeaderBannerMode(ctx);
     if (mode === "none") {
       return new WelcomeHeader(tui, theme, forceInitialRender, () => undefined, true);
+    }
+    if (mode === "simple") {
+      return new WelcomeHeader(
+        tui,
+        theme,
+        forceInitialRender,
+        notify,
+        false,
+        false,
+        "",
+        undefined,
+        username,
+        true,
+      );
     }
     if (mode === "compact") {
       return new WelcomeHeader(
