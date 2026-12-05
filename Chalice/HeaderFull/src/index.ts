@@ -22,6 +22,7 @@ import {
   CHALICE_SETTINGS_EVENT,
   type ChaliceSettingsSection,
   type LogoColorMode,
+  type LogoTypeMode,
   getUsername as readUsername,
   readChaliceSettings,
   registerChaliceSettingsSection,
@@ -146,6 +147,10 @@ function loadHeaderBannerMode(ctx: ExtensionContext): HeaderBannerMode {
   return readChaliceSettings(ctx).headerBanner;
 }
 
+function loadLogoType(ctx: ExtensionContext): LogoTypeMode {
+  return readChaliceSettings(ctx).logoType;
+}
+
 function loadLogoColor(ctx: ExtensionContext): LogoColorMode {
   return readChaliceSettings(ctx).logoColor;
 }
@@ -174,6 +179,18 @@ const HEADER_SECTION: ChaliceSettingsSection = {
       defaultValue: "full",
     },
     {
+      id: "logo-type",
+      type: "enum",
+      key: "logoType",
+      label: "Logo",
+      options: [
+        { value: "square", label: "Square" },
+        { value: "pi", label: "Pi" },
+        { value: "familiarindividual", label: "Familiar Individual" },
+      ],
+      defaultValue: "square",
+    },
+    {
       id: "logo-color",
       type: "enum",
       key: "logoColor",
@@ -189,7 +206,7 @@ const HEADER_SECTION: ChaliceSettingsSection = {
   ],
 };
 
-const PI_BANNER = [
+const SQUARE_BANNER = [
   "████████████",
   "██        ██",
   "██        ██",
@@ -198,14 +215,34 @@ const PI_BANNER = [
   "████████████",
 ];
 
-const PI_BANNER1 = [
+const PI_BANNER = [
   "██████  ",
   "██  ██  ",
   "████  ██",
   "██    ██",
 ];
 
-const PI_BANNER_WIDTH = Math.max(...PI_BANNER.map((line) => visibleWidth(line)));
+const CLAUDE_BANNER = [
+  "   █████████████  ",
+  "   ███ █████ ███  ",
+  " █████████████████",
+  "   █████████████  ",
+  "    █ █     █ █   ",
+];
+
+const LOGO_BANNERS: Record<LogoTypeMode, readonly string[]> = {
+  square: SQUARE_BANNER,
+  pi: PI_BANNER,
+  familiarindividual: CLAUDE_BANNER,
+};
+
+function getBannerLines(logoType: LogoTypeMode): readonly string[] {
+  return LOGO_BANNERS[logoType];
+}
+
+function getBannerWidth(logoType: LogoTypeMode): number {
+  return Math.max(...getBannerLines(logoType).map((line) => visibleWidth(line)));
+}
 
 type Rgb = readonly [number, number, number];
 /** Pi's brand colors, fixed across themes like Pi's own logo. */
@@ -251,6 +288,7 @@ function colorizeBannerLine(
   text: string,
   index: number,
   lineCount: number,
+  bannerWidth: number,
   logoColor: LogoColorMode,
 ): string {
   if (logoColor === "white") return rgbFgAnsi(WHITE, text);
@@ -266,7 +304,7 @@ function colorizeBannerLine(
         line += character;
         continue;
       }
-      const diagonal = vertical + column / Math.max(1, PI_BANNER_WIDTH - 1) / 2;
+      const diagonal = vertical + column / Math.max(1, bannerWidth - 1) / 2;
       line += rgbFgAnsi(piBrandRgb(diagonal), character);
     }
     return line;
@@ -313,6 +351,7 @@ interface WelcomeContent {
   username?: string;
   notice?: string;
   sessions: readonly RecentSession[];
+  logoType: LogoTypeMode;
   logoColor: LogoColorMode;
 }
 
@@ -1286,7 +1325,7 @@ function appendLineOperatorsSection(
   }
 }
 
-/** Lines printed under the banner, which is a square and therefore narrower. */
+/** Lines printed under the logo, which is usually narrower than they are. */
 function getBrandHeadlines(theme: Theme, username?: string): string[] {
   const versionSummary = theme.fg(
     "dim",
@@ -1301,9 +1340,13 @@ function getBrandHeadlines(theme: Theme, username?: string): string[] {
  * welcome lines need, since those are usually wider than the logo and would
  * otherwise be clipped to the logo width by the grid.
  */
-function getBrandColumnWidth(theme: Theme, username?: string): number {
+function getBrandColumnWidth(
+  theme: Theme,
+  logoType: LogoTypeMode,
+  username?: string,
+): number {
   return Math.max(
-    PI_BANNER_WIDTH,
+    getBannerWidth(logoType),
     ...getBrandHeadlines(theme, username).map((line) => visibleWidth(line)),
   );
 }
@@ -1311,19 +1354,25 @@ function getBrandColumnWidth(theme: Theme, username?: string): number {
 function renderBrandColumn(
   theme: Theme,
   columnWidth: number,
+  logoType: LogoTypeMode,
   logoColor: LogoColorMode,
   username?: string,
 ): string[] {
   const lines: string[] = [];
-  for (const [index, bannerLine] of PI_BANNER.entries()) {
+  const banner = getBannerLines(logoType);
+  const bannerWidth = getBannerWidth(logoType);
+  for (const [index, bannerLine] of banner.entries()) {
     const logo = theme.bold(
-      colorizeBannerLine(theme, bannerLine, index, PI_BANNER.length, logoColor),
+      colorizeBannerLine(
+        theme,
+        bannerLine,
+        index,
+        banner.length,
+        bannerWidth,
+        logoColor,
+      ),
     );
-    lines.push(
-      columnWidth >= PI_BANNER_WIDTH
-        ? centerBlockLine(logo, PI_BANNER_WIDTH, columnWidth)
-        : logo,
-    );
+    lines.push(centerBlockLine(logo, visibleWidth(logo), columnWidth));
   }
   lines.push("");
   for (const headline of getBrandHeadlines(theme, username)) {
@@ -1410,6 +1459,7 @@ function renderColumnLayout(
   const brand = renderBrandColumn(
     theme,
     brandWidth,
+    content.logoType,
     content.logoColor,
     content.username,
   );
@@ -1432,6 +1482,7 @@ function renderStackedLayout(
   const lines = renderBrandColumn(
     theme,
     innerWidth,
+    content.logoType,
     content.logoColor,
     content.username,
   );
@@ -1507,10 +1558,11 @@ export function renderSimpleWelcome(
   width: number,
   tip: string,
   username?: string,
+  logoType: LogoTypeMode = "square",
   logoColor: LogoColorMode = "gradient",
 ): string[] {
   if (width <= 0) return [];
-  const lines = renderBrandColumn(theme, width, logoColor, username);
+  const lines = renderBrandColumn(theme, width, logoType, logoColor, username);
   if (!tip) return lines;
   const tipLines = wrapPrefixed(
     theme.fg("accent", "Tip: "),
@@ -1540,7 +1592,7 @@ export function renderCenteredWelcome(
   );
   const contentWidth = width - sidePadding * 2;
   const availableWidth = Math.max(1, contentWidth - FRAME_OVERHEAD);
-  const brandWidth = getBrandColumnWidth(theme, content.username);
+  const brandWidth = getBrandColumnWidth(theme, content.logoType, content.username);
   const resourceCap = Math.min(
     MAX_RESOURCE_COLUMN_WIDTH,
     availableWidth - brandWidth - COLUMN_DIVIDER_WIDTH,
@@ -1599,6 +1651,7 @@ class WelcomeHeader implements Component {
   private readonly username: string | undefined;
   private readonly modelText: string | undefined;
   private readonly tip: string;
+  private readonly logoType: LogoTypeMode;
   private readonly logoColor: LogoColorMode;
 
   private readonly tui: TUI;
@@ -1615,6 +1668,7 @@ class WelcomeHeader implements Component {
     modelText: string | undefined = undefined,
     username: string | undefined = undefined,
     simple = false,
+    logoType: LogoTypeMode = "square",
     logoColor: LogoColorMode = "gradient",
   ) {
     this.tui = tui;
@@ -1626,6 +1680,7 @@ class WelcomeHeader implements Component {
     this.modelText = modelText;
     this.username = username;
     this.simple = simple;
+    this.logoType = logoType;
     this.logoColor = logoColor;
     this.tip = hidden || compact ? "" : takeNextTip(loadWelcomeConfig());
     // Simple captures resources only to detach Pi's native zone; it renders no summary.
@@ -1765,6 +1820,7 @@ class WelcomeHeader implements Component {
         width,
         this.tip,
         this.username,
+        this.logoType,
         this.logoColor,
       );
     }
@@ -1785,6 +1841,7 @@ class WelcomeHeader implements Component {
       username: this.username,
       notice: this.notice,
       sessions: this.sessions,
+      logoType: this.logoType,
       logoColor: this.logoColor,
     });
     this.cachedWidth = width;
@@ -1867,6 +1924,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
   const directory = ctx.cwd;
   const modelText = ctx.model ? formatModelLabel(ctx.model) : undefined;
   const username = loadUsername(ctx);
+  const logoType = loadLogoType(ctx);
   const logoColor = loadLogoColor(ctx);
   // The factory reads the persisted Welcome/Header banner type at construction, so
   // recreating the header after a /chalicesettings change applies the new value without
@@ -1888,6 +1946,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
         undefined,
         username,
         true,
+        logoType,
         logoColor,
       );
     }
@@ -1914,6 +1973,7 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
       undefined,
       username,
       false,
+      logoType,
       logoColor,
     );
     void loadRecentSessions(ctx).then((sessions) => header.setRecentSessions(sessions));
