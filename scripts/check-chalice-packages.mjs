@@ -74,9 +74,9 @@ for (const name of dirs) {
 const shared = modules.find((module) => module.manifest.name === SHARED);
 if (!shared) fail(`${MODULES_DIR}: no package named ${SHARED}; modules import their settings helpers from it`);
 
-/** Owned packages (and Shared) ship as one versioned set; vendored forks track upstream. */
+/** Owned packages share a major.minor line; vendored forks track upstream. */
 const shipped = modules.filter((module) => !VENDORED.has(module.name));
-const expectedVersion = shared?.manifest.version;
+const versionLine = String(shared?.manifest.version ?? "").split(".").slice(0, 2).join(".");
 
 for (const { dir, name, path, manifest, sources } of modules) {
 	const isLibrary = LIBRARIES.has(name);
@@ -132,16 +132,19 @@ for (const { dir, name, path, manifest, sources } of modules) {
 	}
 }
 
-const versions = new Map();
+/** Patch releases stay per package; the major.minor line moves for everyone together. */
+const versionLines = new Map();
 for (const module of shipped) {
-	if (!module.manifest.version) continue;
-	const owners = versions.get(module.manifest.version) ?? [];
+	const [major, minor] = String(module.manifest.version ?? "").split(".");
+	if (!major || !minor) continue;
+	const line = `${major}.${minor}`;
+	const owners = versionLines.get(line) ?? [];
 	owners.push(module.manifest.name);
-	versions.set(module.manifest.version, owners);
+	versionLines.set(line, owners);
 }
-if (versions.size > 1) {
-	const detail = [...versions].map(([version, names]) => `${version}: ${names.join(", ")}`).join("; ");
-	fail(`chalice-* packages must share one version, found ${detail}`);
+if (versionLines.size > 1) {
+	const detail = [...versionLines].map(([line, names]) => `${line}.x: ${names.join(", ")}`).join("; ");
+	fail(`chalice-* packages must share one major.minor version, found ${detail}`);
 }
 
 if (problems.length > 0) {
@@ -152,5 +155,5 @@ if (problems.length > 0) {
 
 const vendored = modules.length - shipped.length;
 console.log(
-	`${modules.length} Chalice packages ok (${shipped.length} chalice-* at ${expectedVersion}, ${vendored} vendored).`,
+	`${modules.length} Chalice packages ok (${shipped.length} chalice-* on ${versionLine}.x, ${vendored} vendored).`,
 );

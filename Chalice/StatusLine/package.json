@@ -8,6 +8,12 @@
 	"pi": {
 		"extensions": ["./index.ts"]
 	},
+	"files": [
+		"index.ts",
+		"footer.ts",
+		"git.ts",
+		"status-line.ts"
+	],
 	"dependencies": {
 		"@leolastforce/chalice-shared": "0.1.0"
 	},

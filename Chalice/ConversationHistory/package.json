@@ -1,6 +1,6 @@
 {
 	"name": "@leolastforce/chalice-conversation-history",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Chalice module, tool for the agent to search previous sessions",
 	"type": "module",
 	"license": "MIT",
@@ -22,7 +22,8 @@
 	},
 	"files": [
 		"index.ts",
-		"search.ts"
+		"search.ts",
+		"privacy.ts"
 	],
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",

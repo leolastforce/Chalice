@@ -2,7 +2,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { join } from "node:path";
-import { isMemoryPrivate } from "../Memory/privacy.ts";
+import { isMemoryPrivate } from "./privacy.ts";
 import {
 	type ChaliceSettingsSection,
 	readChaliceSettings,

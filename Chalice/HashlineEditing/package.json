@@ -1,6 +1,6 @@
 {
   "name": "@leolastforce/chalice-hashline-edit",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "type": "module",
   "description": "[ORIGINAL EXTENSION: pi-hashline-edit-pro (v4.4.0)] Chalice module for anchor based edits",
   "main": "index.ts",
@@ -40,7 +40,7 @@
     ]
   },
   "dependencies": {
-    "diff": "^9.0.0",
+    "hashline-diff": "npm:diff@9.0.0",
     "file-type": "^22.0.2",
     "xxhash-wasm": "^1.1.0"
   },
