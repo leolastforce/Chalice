@@ -10,26 +10,33 @@
 </p>
 
 <div align="center">
-  An opinionated, lightweight coding agent fork of Pi built for control, token efficiency, and customizability.
+    An opinionated bundle of extensions you'd probably add to Pi anyway, unified.
   <br>
   <br>
 </div>
 
+- **Control**: Permission modes, planning, undo/redo, steering.
+- **Looks**: It all comes together instead of looking like well... a bunch of different extensions
+- **Quality of Life**: Memory, Session searches, Session commands, etc...
+- **Token efficiency**: Semantic search, anchor-based editing, output truncation.
+- **Workflow**: Focused on prompt → edit → answer rather than unnecessary autonomy or long lived goals.
+- _Mix and match_: Install and remove whichever modules you don't like, each work by themself and don't have dependencies on others (see # Structure)
+
 <br>
 
 # Installation
-For now, Chalice is only on npm to make it easier and more centralized to update, if Chalice ends up getting traction, I'll probably upload it to all the other cool package managers.
+You need Pi beforehand for obvious reasons. After:
 
-Install all chalice modules: <br>
+- Install all chalice modules: <br>
 ```npx @leolastforce/chalice-cli install```
 
-Install the manager: <br>
+> If you want to install / remove specific modules
+
+- Install the manager: <br>
 ```npm install -g @leolastforce/chalice-cli```
 
-If you are an extraterrestrial being though, please use telepathyPM instead:
+- If you are an extraterrestrial being, please use telepathyPM instead: <br>
 ```gloop glop glip gloop gloop chalice```
-
-Boot chalice up by running ```chalice``` in your preferred terminal.
 
 # Quickstart / Basic guide on using the harness
 
