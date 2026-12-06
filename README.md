@@ -15,34 +15,16 @@
   <br>
 </div>
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="./assets/chalice-showcase.gif"
-             alt="Chalice Showcase"
-             width="700">
-      </td>
-    </tr>
-  </table>
-</div>
-
 <br>
-
-- **Control**: Permission modes, planning, undo/redo, steering.
-- **Token efficiency**: Semantic search, anchor-based editing, output truncation.
-- **Workflow**: Focus on prompt → edit → answer rather than unnecessary autonomy or long lived goals.
-- **Looks Customizability**: Themes, layouts, status bars, onboarding, and appearance settings.
-- **Based on Pi**: The extension system works seamlessly! 
 
 # Installation
 For now, Chalice is only on npm to make it easier and more centralized to update, if Chalice ends up getting traction, I'll probably upload it to all the other cool package managers.
 
-Install with npm: <br>
-```npm install -g @leolastforce/chalice@1.0.6```
+Install all chalice modules: <br>
+```npx @leolastforce/chalice-cli install```
 
-If you want to try it out once with npx: <br>
-```npx @leolastforce/chalice```
+Install the manager: <br>
+```npm install -g @leolastforce/chalice-cli```
 
 If you are an extraterrestrial being though, please use telepathyPM instead:
 ```gloop glop glip gloop gloop chalice```
