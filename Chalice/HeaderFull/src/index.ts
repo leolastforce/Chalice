@@ -198,9 +198,9 @@ const HEADER_SECTION: ChaliceSettingsSection = {
         { value: "gradient", label: "Gradient" },
         { value: "accent", label: "Accent" },
         { value: "white", label: "White" },
-        { value: "pi", label: "Pi" },
+        { value: "pi", label: "Coral Pi" },
       ],
-      defaultValue: "gradient",
+      defaultValue: "pi",
     },
   ],
 };
