@@ -41,30 +41,22 @@ You need Pi beforehand for obvious reasons. After:
 # Features
 
 ## Main features
-> Features most agent harnesses don't have
-- Memory (see documentation)
+- Memory
 - Past conversation search
 - Semantic File Indexing
 - Undo / Redo tracking system for files
 - Permission Modes:
-  - **Build** - The agent has full permissions inside a sandbox in the current directory.
+  - **Build** - Full permissions for the agent in the current directory
   - **Plan** - The agent defines a plan and prompts you to accept the plan after you review it, you can then accept the plan for the agent to execute.
-  - **Ask** - Asks you to confirm each bash command, edit, and write. Approved in-project bash runs inside the sandbox.
-  - **YOLO** - The agent has no restrictions at all, it's build mode except it can access exterior directories without restrictions. "fuck it we ball"
+  - **Ask** - Asks you to confirm bash, edit, write, and other mutating
+  - **YOLO** - The agent has no sandbox / restrictions at all. "fuck it we ball" mode
 - Test methods tracking
-
-## General features
-- 30~ Providers innately supported
 - Sub-agents
-- Sessions
-- Web Search Tools
-- Steering
+- Web Search
 - Anchor Based Editing
 - Active task (Agent status on what the agent is currently doing)
-- MCP Server Support
-- Clean onboarding
 
-## Secondary features
+## Other
 - Appearance & Appearance Customisation:
   - Themes
   - Status bar modes & Layouts
@@ -76,36 +68,8 @@ You need Pi beforehand for obvious reasons. After:
 - Username reference - What the agents and other features refer to you as (disable in /settings).
 - Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage - alongside the Pi agent loop.
 
-## Tools
-> Tools available in YOLO mode
-
-| Name | Description |
-| --- | --- |
-| read | Read a text file |
-| write | Create or overwrite a file |
-| replace | Replace lines in a text file by anchor |
-| insert | Insert lines into a text file by anchor |
-| undo_last_change | Undo the last edit on a file |
-| bash | Run a shell command |
-| find | List files by path and name |
-| anchor_grep | Search files with ripgrep |
-| semantic_code_search | Search the codebase by meaning |
-| list_code_tags | List declared code tags |
-| todo | Manage a todo list |
-| web_search | Search the live web |
-| web_fetch | Fetch a web page or PDF as text |
-| request_network_access | Request network access for specified domains |
-| show_plan | Render a plan Markdown file for review |
-| mcp | Install, inspect, and call MCP servers |
-| mcpScript | Batch several MCP tool calls in one JavaScript request |
-| multi_tool_use.parallel | Run independent tools in parallel |
-| subagent | Delegate work to a child agent |
-| subagents_enable | Enable subagent delegation and management tools |
-| bg_wait | Wait for background work to finish |
-| subagent_supervisor | Reply to child agent requests |
-
 # Credits
-Chalice is made by leolastforce. <br>
+Chalice is made by leolastforce along with forking a lot of other repos. <br>
 Chalice is based on Pi and would have never been possible with several other user repos, see [CREDITS.md](CREDITS.md).
 
 # Supporting
