@@ -155,6 +155,11 @@ function loadLogoColor(ctx: ExtensionContext): LogoColorMode {
   return readChaliceSettings(ctx).logoColor;
 }
 
+/** Whether Pi's native startup resource list stays visible below the header. */
+function loadShowResources(ctx: ExtensionContext): boolean {
+  return readChaliceSettings(ctx).showResources;
+}
+
 function loadUsername(ctx: ExtensionContext): string | undefined {
   return readUsername(readChaliceSettings(ctx));
 }
@@ -201,6 +206,15 @@ const HEADER_SECTION: ChaliceSettingsSection = {
         { value: "pi", label: "Coral Pi" },
       ],
       defaultValue: "pi",
+    },
+    {
+      id: "resources",
+      type: "boolean",
+      key: "showResources",
+      label: "Show resource values",
+      description:
+        "Keep Pi's startup resource list ([Context], [Skills], [Prompts], [Extensions]) below the header.",
+      defaultValue: false,
     },
   ],
 };
@@ -842,12 +856,23 @@ export function normalizeExtensionName(label: string): string {
   return name.replace(/\.(?:[cm]?[jt]s)$/, "");
 }
 
-function isWelcomeScreenExtension(name: string): boolean {
-  const normalized = name.replace(/\\/g, "/");
-  return (
-    normalized === "HeaderFull" ||
-    /(?:^|\/)HeaderFull(?:\/|$)/.test(normalized)
-  );
+/** Directory and package names this module is installed under. */
+const WELCOME_SCREEN_NAMES = ["HeaderFull", "welcome-screen"];
+
+/**
+ * Pi labels a loaded extension by package (`@scope/chalice-welcome-screen:src`) or
+ * by a path suffix (`HeaderFull/src`), so identify this module by any label
+ * segment instead of by one install layout.
+ */
+export function isWelcomeScreenExtension(label: string): boolean {
+  return label
+    .replace(/^(?:npm|git):/, "")
+    .split(/[/\s:]+/)
+    .some((segment) =>
+      WELCOME_SCREEN_NAMES.some(
+        (name) => segment === name || segment.endsWith(`-${name}`),
+      ),
+    );
 }
 
 export function sortExtensionNames(names: string[]): string[] {
@@ -1618,6 +1643,19 @@ export function renderCenteredWelcome(
     line ? leftPadding + truncateToWidth(line, layoutWidth, "") : "",
   );
 }
+
+interface WelcomeHeaderOptions {
+  banner: HeaderBannerMode;
+  forceInitialRender?: boolean;
+  notify?: (message: string, type?: "info" | "warning" | "error") => void;
+  directory?: string;
+  modelText?: string;
+  username?: string;
+  logoType?: LogoTypeMode;
+  logoColor?: LogoColorMode;
+  showResources?: boolean;
+}
+
 class WelcomeHeader implements Component {
   private resourceReadyTimer: ReturnType<typeof setTimeout> | undefined;
   private resources: WelcomeResources | undefined;
@@ -1643,40 +1681,30 @@ class WelcomeHeader implements Component {
   private readonly tip: string;
   private readonly logoType: LogoTypeMode;
   private readonly logoColor: LogoColorMode;
+  private readonly showResources: boolean;
 
   private readonly tui: TUI;
   private readonly theme: Theme;
 
-  constructor(
-    tui: TUI,
-    theme: Theme,
-    forceInitialRender: boolean,
-    notify: (message: string, type?: "info" | "warning" | "error") => void,
-    hidden = false,
-    compact = false,
-    directory = "",
-    modelText: string | undefined = undefined,
-    username: string | undefined = undefined,
-    simple = false,
-    logoType: LogoTypeMode = "square",
-    logoColor: LogoColorMode = "gradient",
-  ) {
+  constructor(tui: TUI, theme: Theme, options: WelcomeHeaderOptions) {
     this.tui = tui;
     this.theme = theme;
-    this.notify = notify;
-    this.hidden = hidden;
-    this.compact = compact;
-    this.directory = directory;
-    this.modelText = modelText;
-    this.username = username;
-    this.simple = simple;
-    this.logoType = logoType;
-    this.logoColor = logoColor;
-    this.tip = hidden || compact ? "" : takeNextTip(loadWelcomeConfig());
-    // Simple captures resources only to detach Pi's native zone; it renders no summary.
+    this.notify = options.notify ?? (() => undefined);
+    this.hidden = options.banner === "none";
+    this.compact = options.banner === "compact";
+    this.simple = options.banner === "simple";
+    this.directory = options.directory ?? "";
+    this.modelText = options.modelText;
+    this.username = options.username;
+    this.logoType = options.logoType ?? "square";
+    this.logoColor = options.logoColor ?? "gradient";
+    this.showResources = options.showResources ?? false;
+    this.tip = this.hidden || this.compact ? "" : takeNextTip(loadWelcomeConfig());
+    // Every mode captures resources: the zone is detached unless the settings ask
+    // for it, and full mode needs the parsed extension names for the health check.
     // session_start runs just before Pi populates its loaded-resource panel.
     this.resourceReadyTimer = setTimeout(
-      () => this.captureResourcesWhenReady(forceInitialRender, 0),
+      () => this.captureResourcesWhenReady(options.forceInitialRender ?? false, 0),
       0,
     );
   }
@@ -1724,10 +1752,13 @@ class WelcomeHeader implements Component {
       candidateResources?.extensions.some(isWelcomeScreenExtension),
     );
     if (resourcePanelIsComplete && panel && snapshot) {
-      this.bridges.set(
-        panel,
-        removeKnownResourceChildren(panel, snapshot.knownChildren),
-      );
+      // `showResources` keeps Pi's own list below the header instead of detaching it.
+      if (!this.showResources) {
+        this.bridges.set(
+          panel,
+          removeKnownResourceChildren(panel, snapshot.knownChildren),
+        );
+      }
       this.resources = candidateResources;
       if (candidateResources) this.startHealthCheck(candidateResources);
       this.notice = undefined;
@@ -1907,7 +1938,6 @@ async function loadRecentSessions(ctx: ExtensionContext): Promise<RecentSession[
 }
 
 function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): void {
-
   const notify = (message: string, type?: "info" | "warning" | "error") =>
     ctx.ui.notify(message, type);
   // Capture startup values so the header snapshot never reads stale state later.
@@ -1916,57 +1946,26 @@ function applyWelcomeMode(ctx: ExtensionContext, forceInitialRender: boolean): v
   const username = loadUsername(ctx);
   const logoType = loadLogoType(ctx);
   const logoColor = loadLogoColor(ctx);
-  // The factory reads the persisted Welcome/Header banner type at construction, so
-  // recreating the header after a /chalicesettings change applies the new value without
-  // waiting for the next session start.
   ctx.ui.setHeader((tui, theme) => {
-    const mode = loadHeaderBannerMode(ctx);
-    if (mode === "none") {
-      return new WelcomeHeader(tui, theme, forceInitialRender, () => undefined, true);
-    }
-    if (mode === "simple") {
-      return new WelcomeHeader(
-        tui,
-        theme,
-        forceInitialRender,
-        notify,
-        false,
-        false,
-        "",
-        undefined,
-        username,
-        true,
-        logoType,
-        logoColor,
-      );
-    }
-    if (mode === "compact") {
-      return new WelcomeHeader(
-        tui,
-        theme,
-        forceInitialRender,
-        notify,
-        false,
-        true,
-        directory,
-        modelText,
-      );
-    }
-    const header = new WelcomeHeader(
-      tui,
-      theme,
+    // Settings are read inside the factory so a `/chalicesettings` change applies
+    // to the recreated header without waiting for the next session start.
+    const banner = loadHeaderBannerMode(ctx);
+    const header = new WelcomeHeader(tui, theme, {
+      banner,
       forceInitialRender,
-      notify,
-      false,
-      false,
-      "",
-      undefined,
+      notify: banner === "none" ? undefined : notify,
+      directory,
+      modelText,
       username,
-      false,
       logoType,
       logoColor,
-    );
-    void loadRecentSessions(ctx).then((sessions) => header.setRecentSessions(sessions));
+      showResources: loadShowResources(ctx),
+    });
+    if (banner === "full") {
+      void loadRecentSessions(ctx).then((sessions) =>
+        header.setRecentSessions(sessions),
+      );
+    }
     return header;
   });
 }

@@ -36,6 +36,8 @@ export interface ChaliceSettings {
 	headerBanner?: HeaderBannerMode;
 	logoColor?: LogoColorMode;
 	logoType?: LogoTypeMode;
+	/** Keep Pi's native startup resource list visible below the custom header. */
+	showResources?: boolean;
 	memorySaving?: boolean;
 	conversationSearch?: boolean;
 	statusLine?: StatusLineSettings;
@@ -54,6 +56,7 @@ export interface ResolvedChaliceSettings {
 	headerBanner: HeaderBannerMode;
 	logoColor: LogoColorMode;
 	logoType: LogoTypeMode;
+	showResources: boolean;
 	memorySaving: boolean;
 	conversationSearch: boolean;
 	statusLine: ResolvedStatusLineSettings;
@@ -160,6 +163,7 @@ export const CHALICE_DEFAULTS: ResolvedChaliceSettings = {
 	headerBanner: "full",
 	logoColor: "gradient",
 	logoType: "square",
+	showResources: false,
 	memorySaving: true,
 	conversationSearch: true,
 	statusLine: {
@@ -273,6 +277,10 @@ export function resolveChaliceSettings(settings: Record<string, unknown>): Resol
 		headerBanner: normalizeBanner(raw.headerBanner ?? settings.headerBanner),
 		logoColor: normalizeLogoColor(raw.logoColor ?? settings.logoColor),
 		logoType: normalizeLogoType(raw.logoType ?? settings.logoType),
+		showResources: booleanValue(
+			raw.showResources,
+			booleanValue(settings.showResources, CHALICE_DEFAULTS.showResources),
+		),
 		memorySaving: booleanValue(
 			raw.memorySaving,
 			booleanValue(settings.chaliceMemorySaving, CHALICE_DEFAULTS.memorySaving),

@@ -21,11 +21,11 @@ Set with `chalice.headerBanner`.
 | `compact` | A small box with `Chalice v<version>`, the model and the working directory. |
 | `none` | No banner at all. |
 
-All modes remove Pi's native startup resource sections (`[Context]`, `[Skills]`, `[Prompts]`,
-`[Extensions]`, `[Themes]`) and restore them when the header is disposed. `full` renders its own
-summary instead; the parsed extension names are used for the health check described below. If Pi's
-resource panel layout cannot be recognized, `full` shows a layout notice and leaves the native
-panel alone.
+All modes detach Pi's native startup resource sections (`[Context]`, `[Skills]`, `[Prompts]`,
+`[Extensions]`, `[Themes]`) once the panel has finished populating, and restore them when the
+header is disposed. Set `chalice.showResources` to `true` to keep that list instead. The parsed
+extension names feed the health check described below. If Pi's resource panel layout cannot be
+recognized, `full` shows a layout notice and leaves the native panel alone.
 
 ## Logo
 
@@ -85,6 +85,10 @@ All keys live under `chalice` in `~/.pi/agent/settings.json`, or in a trusted pr
 | `headerBanner` | enum | `full` | `full`, `simple`, `compact`, `none` |
 | `logoType` | enum | `square` | `square`, `pi` |
 | `logoColor` | enum | `gradient` | `gradient`, `accent`, `white`, `pi` |
+| `showResources` | boolean | `false` | `true`, `false` |
+
+`showResources` keeps Pi's own startup list visible below the header instead of detaching it.
+Toggle it in the **Header** section of `/chalicesettings`, or set `chalice.showResources`.
 
 ```json
 {
