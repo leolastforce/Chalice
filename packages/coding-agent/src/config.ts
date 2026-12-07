@@ -136,6 +136,7 @@ export function getBuiltInExtensionPaths(): string[] {
 		join(extensionsDir, "SubAgents", "index.ts"),
 		join(extensionsDir, "Memory", "index.ts"),
 		join(extensionsDir, "ConversationHistory", "index.ts"),
+		join(extensionsDir, "OutputDigest", "index.ts"),
 	];
 }
 

@@ -21,6 +21,7 @@ const packages = [
 	"SubAgents",
 	"Memory",
 	"ConversationHistory",
+	"OutputDigest",
 	"Basics",
 	"Themes",
 	"Settings",

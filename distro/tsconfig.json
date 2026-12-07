@@ -17,6 +17,7 @@
 		"../Chalice/Settings/**/*.ts",
 		"../Chalice/Shared/**/*.ts",
 		"../Chalice/Themes/**/*.ts",
-		"../Chalice/StatusLine/**/*.ts"
+		"../Chalice/StatusLine/**/*.ts",
+		"../Chalice/OutputDigest/*.ts"
 	]
 }

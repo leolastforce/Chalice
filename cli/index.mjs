@@ -66,6 +66,11 @@ const MODULES = [
 		aliases: ["permission-modes"],
 	},
 	{
+		name: "output-digest",
+		version: "0.1.0",
+		description: "Digest oversized tool output into head, notable middle lines and tail.",
+	},
+	{
 		name: "settings",
 		version: "0.1.0",
 		description: "The /chalicesettings hub other modules register into.",

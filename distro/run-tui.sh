@@ -27,6 +27,7 @@ exec "$root/distro/node_modules/.bin/pi" "${args[@]}" \
 	-e "$root/Chalice/SubAgents" \
 	-e "$root/Chalice/Memory" \
 	-e "$root/Chalice/ConversationHistory" \
+	-e "$root/Chalice/OutputDigest" \
 	-e "$root/Chalice/Basics" \
 	-e "$root/Chalice/Themes" \
 	-e "$root/Chalice/Settings" \
