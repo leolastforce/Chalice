@@ -5,10 +5,12 @@ import {
   type DiffConfirmRequest,
   type DiffConfirmUi,
   type SnapshotDiff,
+  OVERLAY_MAX_HEIGHT_RATIO,
   clampScroll,
   confirmRestore,
   diffBodyLines,
   diffHeadLines,
+  diffHintLines,
   diffViewportRows,
   summaryText,
   summaryTitle,
@@ -76,18 +78,34 @@ describe("summary", () => {
 describe("diffHeadLines", () => {
   it("keeps the first prompt line only", () => {
     const head = diffHeadLines(request(), plainTheme);
-    assert.deepEqual(head, ["Undo · 1 file · +1/-1", '"fix the parser"']);
+    assert.deepEqual(head, ["Undo · 1 file · +1 -1", 'restore files to before: "fix the parser"']);
   });
 
-  it("omits the prompt line when the request has none", () => {
-    assert.deepEqual(diffHeadLines(request({ prompt: undefined }), plainTheme), ["Undo · 1 file · +1/-1"]);
+  it("states the direction without a prompt", () => {
+    assert.deepEqual(diffHeadLines(request({ prompt: undefined }), plainTheme), [
+      "Undo · 1 file · +1 -1",
+      "restore files to before",
+    ]);
+  });
+
+  it("follows the action for the direction and appends the scope", () => {
+    const head = diffHeadLines(request({ action: "Redo", scope: "explicit files" }), plainTheme);
+    assert.equal(head[1], 'restore files to after: "fix the parser"  ·  explicit files');
+  });
+
+  it("drops line counts for a binary-only change set", () => {
+    const head = diffHeadLines(
+      request({ diff: diff({ files: [{ path: "logo.png", additions: 0, deletions: 0, binary: true }] }) }),
+      plainTheme,
+    );
+    assert.equal(head[0], "Undo · 1 file · binary");
   });
 });
 
 describe("diffBodyLines", () => {
   it("renders file rows and the reverse patch", () => {
     const body = diffBodyLines(request(), plainTheme);
-    assert.equal(body[0], "  modify src/a.ts +12/-4");
+    assert.equal(body[0], "  modify src/a.ts  +12  -4");
     assert.ok(body.includes("-const next = 2;"));
     assert.ok(body.includes("+const next = 1;"));
   });
@@ -122,8 +140,8 @@ describe("diffBodyLines", () => {
       }),
       plainTheme,
     );
-    assert.equal(body[0], "  delete old.ts +0/-1");
-    assert.equal(body[1], "  create fresh.ts +1/-0");
+    assert.equal(body[0], "  delete old.ts    +0  -1");
+    assert.equal(body[1], "  create fresh.ts  +1  -0");
   });
 
   it("marks binary files without line counts", () => {
@@ -148,6 +166,25 @@ describe("diffBodyLines", () => {
     const body = diffBodyLines(request({ diff: diff({ patch: "" }) }), plainTheme);
     assert.equal(body[body.length - 1], "  No textual changes.");
   });
+
+  it("aligns the per-file counts in one column", () => {
+    const body = diffBodyLines(
+      request({
+        diff: diff({
+          files: [
+            { path: "a.ts", additions: 1, deletions: 1, binary: false },
+            { path: "long/path/b.ts", additions: 10, deletions: 2, binary: false },
+          ],
+          patch: "",
+        }),
+      }),
+      plainTheme,
+    );
+    // Counts right-align as signed columns: the removal column and the row end line up, the sign
+    // column absorbs the digit-width difference.
+    assert.equal(body[0].indexOf("-"), body[1].indexOf("-"));
+    assert.equal(body[0].length, body[1].length);
+  });
 });
 
 describe("scrolling", () => {
@@ -166,7 +203,10 @@ describe("scrolling", () => {
   });
 
   it("keeps the whole box inside the terminal", () => {
-    assert.equal(diffViewportRows(40, 2) + 2 + 5 + 2 <= 40, true);
+    const budget = Math.floor(40 * OVERLAY_MAX_HEIGHT_RATIO);
+    // head rows + border rows + hint rows + viewport must stay inside the overlay height cap.
+    assert.ok(diffViewportRows(40, 2) + 2 + 4 + 1 <= budget);
+    assert.ok(diffViewportRows(40, 2, 2) + 2 + 4 + 2 <= budget);
     assert.equal(diffViewportRows(200, 2), 40);
     assert.equal(diffViewportRows(10, 2), 3);
   });
@@ -286,7 +326,7 @@ describe("overlay", () => {
     assert.ok(lines.length <= 30);
     assert.match(lines[0] ?? "", /^╭─+╮$/);
     assert.match(lines[lines.length - 1] ?? "", /^╰─+╯$/);
-    assert.ok(lines.some((line) => line.includes("Undo · 1 file · +1/-1")));
+    assert.ok(lines.some((line) => line.includes("Undo · 1 file · +1 -1")));
     assert.ok(lines.some((line) => line.includes("+const next = 1;")));
     assert.ok(lines.every((line) => plainWidth(line) <= 80));
 
@@ -311,7 +351,7 @@ describe("overlay", () => {
     const bottom = render();
     assert.ok(bottom.some((line) => line.includes("+new 39")));
     assert.ok(bottom.some((line) => line.includes("Undo · 1 file")));
-    assert.ok(bottom.some((line) => line.includes("esc cancel")));
+    assert.ok(bottom.some((line) => line.includes("esc/n cancel")));
 
     overlay().handleInput("g");
     assert.ok(render().some((line) => line.includes("-old 0")));
@@ -349,6 +389,75 @@ describe("overlay", () => {
 
     assert.ok(lines.every((line) => plainWidth(line) <= 60));
     assert.ok(lines.slice(1, -1).every((line) => plainWidth(line) === 60));
+
+    overlay().handleInput("n");
+    assert.equal(await answer, false);
+  });
+});
+
+const noGetKeys = { matches: () => false };
+
+describe("diffHintLines", () => {
+  it("uses the default key names when the host exposes no keys", () => {
+    const rows = diffHintLines(noGetKeys, plainTheme, 200);
+    assert.equal(rows.length, 1);
+    const text = rows[0] ?? "";
+    for (const hint of ["enter/y apply", "esc/n cancel", "↑/↓/j/k scroll", "space/b page", "g/G ends"]) {
+      assert.ok(text.includes(hint), hint);
+    }
+  });
+
+  it("shows remapped keys from the live keybindings", () => {
+    const remapped = {
+      matches: () => false,
+      getKeys: (keybinding: string) => (keybinding === "tui.select.cancel" ? ["ctrl+x"] : []),
+    };
+    assert.ok((diffHintLines(remapped, plainTheme, 200)[0] ?? "").includes("ctrl+x/n cancel"));
+  });
+
+  it("keeps the actions and drops the tail on a narrow terminal", () => {
+    const rows = diffHintLines(noGetKeys, plainTheme, 30);
+    const text = rows.join(" ");
+    assert.equal(rows.length, 2);
+    assert.ok(text.includes("apply"));
+    assert.ok(text.includes("cancel"));
+    assert.ok(!text.includes("ends"));
+    assert.ok(rows.every((row) => plainWidth(row) <= 30));
+  });
+});
+
+describe("bottom border range", () => {
+  it("embeds the scroll range while the body scrolls", async () => {
+    const big = diff({ patch: patchWithLines(40), additions: 40, deletions: 40 });
+    const { answer, overlay } = overlayHarness(request({ diff: big }), 24);
+    const bottom = overlay().render(80).at(-1) ?? "";
+
+    assert.match(bottom, /^╰─ \d+-\d+\/\d+ ─+╯$/);
+
+    overlay().handleInput("n");
+    assert.equal(await answer, false);
+  });
+
+  it("stays plain when the body fits the viewport", async () => {
+    const { answer, overlay } = overlayHarness(request(), 30);
+    const bottom = overlay().render(80).at(-1) ?? "";
+
+    assert.match(bottom, /^╰─+╯$/);
+
+    overlay().handleInput("n");
+    assert.equal(await answer, false);
+  });
+
+  it("keeps the box inside the height budget on a narrow terminal", async () => {
+    const big = diff({ patch: patchWithLines(40), additions: 40, deletions: 40 });
+    const { answer, overlay } = overlayHarness(request({ diff: big }), 24);
+    const lines = overlay().render(40);
+
+    assert.ok(lines.length <= Math.floor(24 * OVERLAY_MAX_HEIGHT_RATIO));
+    assert.ok(lines.every((line) => plainWidth(line) <= 40));
+    // Two hint rows in a narrow terminal, and the actions survive.
+    assert.ok(lines.some((line) => line.includes("apply")));
+    assert.ok(lines.some((line) => line.includes("cancel")));
 
     overlay().handleInput("n");
     assert.equal(await answer, false);

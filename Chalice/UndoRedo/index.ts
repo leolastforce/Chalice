@@ -346,6 +346,7 @@ export default function undoRedo(pi: ExtensionAPI) {
         if (
           !(await confirmRestoreFiles(ctx, snap, {
             action: "Undo",
+            direction: "before",
             prompt: checkpoint.prompt,
             snapshot: checkpoint.beforeSnapshot,
             files: checkpoint.files,
@@ -428,6 +429,7 @@ export default function undoRedo(pi: ExtensionAPI) {
         if (
           !(await confirmRestoreFiles(ctx, snap, {
             action: "Redo",
+            direction: "after",
             prompt: item.prompt,
             snapshot: item.checkpoint.afterSnapshot,
             files: item.checkpoint.files,
@@ -451,6 +453,7 @@ export default function undoRedo(pi: ExtensionAPI) {
         if (
           !(await confirmRestoreFiles(ctx, snap, {
             action: "Redo",
+            direction: "after",
             prompt: item.prompt,
             snapshot: item.snapshot,
             files: [...affected],
@@ -701,7 +704,7 @@ export default function undoRedo(pi: ExtensionAPI) {
   async function confirmRestoreFiles(
     ctx: ExtensionCommandContext,
     snap: ShadowGit,
-    request: { action: string; prompt?: string; snapshot: string; files?: string[] },
+    request: { action: string; direction?: string; prompt?: string; snapshot: string; files?: string[] },
   ) {
     const current = await getSettings(ctx.cwd);
     if (!current.diffConfirm) return true;
@@ -712,7 +715,13 @@ export default function undoRedo(pi: ExtensionAPI) {
       });
       // An empty file list means the restore would write nothing (already at the target state).
       if (diff.files.length === 0) return true;
-      const accepted = await confirmRestore(ctx, { action: request.action, prompt: request.prompt, diff });
+      const accepted = await confirmRestore(ctx, {
+        action: request.action,
+        direction: request.direction,
+        scope: (await snap.isGitMode()) ? undefined : "explicit files",
+        prompt: request.prompt,
+        diff,
+      });
       if (!accepted) ctx.ui.notify(`${request.action} cancelled`, "info");
       return accepted;
     } catch (error) {
