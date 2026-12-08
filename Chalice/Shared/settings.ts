@@ -16,7 +16,7 @@ export type HeaderBannerMode = "full" | "simple" | "compact" | "none";
 /** How the header logo is colored: accent gradient, flat accent, white, or Pi's brand ramp. */
 export type LogoColorMode = "gradient" | "accent" | "white" | "pi";
 /** Which art the header logo uses. */
-export type LogoTypeMode = "square" | "pi";
+export type LogoTypeMode = "square" | "pi" | "cat" | "cats" | "penguin";
 export type StatusLineLayout = "left" | "center" | "right";
 
 export interface StatusLineSettings {
@@ -201,7 +201,13 @@ function normalizeLogoColor(value: unknown): LogoColorMode {
 }
 
 function normalizeLogoType(value: unknown): LogoTypeMode {
-	return value === "square" || value === "pi" ? value : CHALICE_DEFAULTS.logoType;
+	return value === "square" ||
+		value === "pi" ||
+		value === "cat" ||
+		value === "cats" ||
+		value === "penguin"
+		? value
+		: CHALICE_DEFAULTS.logoType;
 }
 
 function normalizeLayout(value: unknown): StatusLineLayout {

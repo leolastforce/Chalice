@@ -167,7 +167,7 @@ function loadUsername(ctx: ExtensionContext): string | undefined {
 const HEADER_SECTION: ChaliceSettingsSection = {
   id: "header",
   title: "Header",
-  description: "The welcome banner shown above the chat at startup.",
+  description: "The welcome banner shown above start",
   order: 10,
   items: [
     {
@@ -191,8 +191,10 @@ const HEADER_SECTION: ChaliceSettingsSection = {
       options: [
         { value: "square", label: "Square" },
         { value: "pi", label: "Pi" },
+        { value: "cat", label: "Meow" },
+        { value: "penguin", label: "Tux" },
       ],
-      defaultValue: "square",
+      defaultValue: "pi",
     },
     {
       id: "logo-color",
@@ -235,9 +237,31 @@ const PI_BANNER = [
   "██    ██",
 ];
 
+const CAT_BANNER = [
+  String.raw`  /\_/\  `,
+  String.raw` ( o.o ) `,
+  String.raw`  > ^ <  `,
+  String.raw` /     \ `,
+  String.raw`(       )`,
+];
+
+const PENGUIN_BANNER = [
+  String.raw`    .--.    `,
+  String.raw`   |o_o |   `,
+  String.raw`   |:_/ |   `,
+  String.raw`  //   \ \  `,
+  String.raw` (|     | ) `,
+  String.raw`/'\_   _/` + "\\",
+  String.raw`\___)=(___/ pi `,
+];
+
+console.log(PENGUIN_BANNER.join("\n"));
+
 const LOGO_BANNERS: Record<LogoTypeMode, readonly string[]> = {
   square: SQUARE_BANNER,
   pi: PI_BANNER,
+  cat: CAT_BANNER,
+  penguin: PENGUIN_BANNER,
 };
 
 function getBannerLines(logoType: LogoTypeMode): readonly string[] {
