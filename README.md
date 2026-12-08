@@ -15,6 +15,12 @@
   <br>
 </div>
 
+| Generic screenshot | Undo/Redo diff view |
+|:---|:---------------|
+| <img width="1920" height="1080" alt="Compact welcome banner" src="assets/genericscreenshot1.png" /> | <img width="1920" height="1080" alt="Undo / redo diff view" src="assets/diffviewscreenshot.png" /> |
+| og chalice | temporary |
+| <img width="1920" height="1080" alt="Welcome screen" src="assets/ogchalice.png" /> | <img width="1920" height="1080" alt="Welcome screen with recent sessions" src="assets/temporarypic.png" /> |
+
 - **Control**: Permission modes, planning, undo/redo, steering.
 - **Looks**: It all comes together instead of looking like well... a bunch of different extensions
 - **Quality of Life**: Memory, Session searches, Session commands, etc...
