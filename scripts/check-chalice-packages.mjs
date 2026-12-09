@@ -76,7 +76,10 @@ if (!shared) fail(`${MODULES_DIR}: no package named ${SHARED}; modules import th
 
 /** Owned packages share a major.minor line; vendored forks track upstream. */
 const shipped = modules.filter((module) => !VENDORED.has(module.name));
-const versionLine = String(shared?.manifest.version ?? "").split(".").slice(0, 2).join(".");
+const versionLine = String(shared?.manifest.version ?? "")
+	.split(".")
+	.slice(0, 2)
+	.join(".");
 
 for (const { dir, name, path, manifest, sources } of modules) {
 	const isLibrary = LIBRARIES.has(name);

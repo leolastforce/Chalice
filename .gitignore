@@ -1,26 +1,12 @@
-node_modules/
+node_modules
 dist/
-.artifacts/
 *.log
 .DS_Store
 *.tsbuildinfo
-# packages/*/node_modules/
-packages/*/dist/
-packages/*/dist-chrome/
-packages/*/dist-firefox/
-packages/ai/src/providers/data/
-packages/ai/src/providers/.model-generation-*/
-*.cpuprofile
+
+# Chalice local state
 .chalice
-.bash_profile
-.bashrc
-.gitconfig
-.gitmodules
-.mcp.json
-.profile
-.ripgreprc
-.zprofile
-.zshrc
+/plan
 
 # Environment
 .env
@@ -29,33 +15,7 @@ packages/ai/src/providers/.model-generation-*/
 .vscode/
 .zed/
 .idea/
-.claude
+.claude/
 *.swp
 *.swo
 *~
-
-# Package specific
-.npm/
-coverage/
-.nyc_output/
-.pi_config/
-tui-debug.log
-compaction-results/
-.opencode/
-syntax.jsonl
-out.jsonl
-pi-*.html
-out.html
-packages/coding-agent/binaries/
-todo.md
-plans/
-.pi/hf-sessions/
-.pi/hf-sessions-backup/
-collect.sh
-packages/agent/docs/extensions/pi-server-artifact/index.md
-
-# Chalice
-.chalice/code-index.json
-/plan
-.vscode
-.idea
