@@ -75,17 +75,25 @@ You need Pi beforehand for obvious reasons. After:
 - Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage - alongside the Pi agent loop.
 
 # Credits
-Chalice is made by leolastforce along with forking a lot of other repos. <br>
-Chalice is based on Pi and would have never been possible with several other user repos, see [CREDITS.md](CREDITS.md).
+Chalice is made by leolastforce along with the forking of a collection of open-source repos, huge credits should go towards them: <br>
+
+- Yueby - Undo/Redo
+- Chiyu Hao - Semantic file indexing
+- "Dwsy" - Model Selector Information
+- Nico Bailon - Subagents (and the MCP in ogchalice)
+- Tian Zuo - Web search related tools
+- The "pi-hashline-edit-pro" team (Copyright authors are RimuruW and Yugimob)
+
+See [CREDITS.md](CREDITS.md) for more details. If I missed you, please notify me
 
 # Supporting
 - ... Starring the repo and sharing it with your friends is greatly (somewhat) appreciated, suggestions are amazing, but the best thing you can do: Is simply use Chalice! (... I didn't know what else to say, but yea I would go crazy if I saw someone use Chalice that I didn't know lol).
 - Thanks for reading the README, but in the future, probably don't go around reading every single README just because it's called README and you're trying to be nice, but... We do need more people like you! 
+- And of course, contributions and bug fixes of any kind are always welcome, feature requests too. Any form of feedback basically :>
 
 Have a good day, -Leo out
 
 # Documentation
-> The fun boring stuff made ~~fun~~ boring
 
 # Undo / redo
 
