@@ -9,7 +9,12 @@
 	"scripts": {
 		"clean": "npm run clean --workspaces --if-present",
 		"check": "biome check --write --error-on-warnings . && npm run check:chalice-packages",
-		"check:chalice-packages": "node scripts/check-chalice-packages.mjs"
+		"check:chalice-packages": "node scripts/check-chalice-packages.mjs",
+		"docs:install": "npm install --prefix docs --ignore-scripts",
+		"docs:sync": "node scripts/sync-docs.mjs",
+		"docs:dev": "npm run dev --prefix docs",
+		"docs:build": "npm run build --prefix docs",
+		"docs:preview": "npm run preview --prefix docs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.3.5"
