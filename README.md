@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://discord.gg/4Ks7m95EKP" target="_new"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat&colorA=222222&logo=discord&logoColor=white" alt="Chalice Discord"></a>
-  <a href="https://www.npmjs.com/package/@leolastforce/chalice" target="_new"><img src="https://img.shields.io/npm/v/@leolastforce/chalice?style=flat&colorA=222222&colorB=CB3837" alt="npm version"></a>
+  <a href="https://leolastforce.github.io/Chalice/" target="_new"><img src="https://img.shields.io/badge/Documentation-CB3837?style=flat&colorA=222222&logo=github&logoColor=white" alt="Documentation"></a>
 </p>
 
 <div align="center">
