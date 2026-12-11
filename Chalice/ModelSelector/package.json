@@ -4,7 +4,7 @@
 	"description": "[ORIGINAL EXTENSION: pi-model-selector] Chalice module for more information in the model selector",
 	"type": "module",
 	"main": "./model-selector-x.ts",
-	"files": ["model-selector-x.ts", "src", "README.md", "CHANGELOG.md", "LICENSE"],
+	"files": ["model-selector-x.ts", "src", "CHANGELOG.md", "LICENSE"],
 	"keywords": ["chalice", "pi-package", "pi", "pi-extension", "model", "selector", "model-selector-x"],
 	"author": "Dwsy",
 	"license": "MIT",

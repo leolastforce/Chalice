@@ -1,7 +1,3 @@
-> This is a chalice package, check out github.com/leolastforce/Chalice
-
-> This is a fork of nicobailon/pi-subagents for the chalice ecosystem
-
 # Subagents
 
 ## Overview on how subagents works

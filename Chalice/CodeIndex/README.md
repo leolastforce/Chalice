@@ -1,7 +1,3 @@
-> This is a chalice package, check out github.com/leolastforce/Chalice
-
-> This is a fork of Chiyu Hao/pi-code-index, see the original. This was forked for the chalice ecosystem to have control over source, version, etc..
-
 # Semantic file indexing
 
 ## What does semantic file indexing refer to in Chalice?

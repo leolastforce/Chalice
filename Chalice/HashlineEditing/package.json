@@ -31,7 +31,6 @@
     "index.ts",
     "src",
     "prompts",
-    "README.md",
     "LICENSE"
   ],
   "pi": {

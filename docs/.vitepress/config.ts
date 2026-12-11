@@ -4,10 +4,10 @@ import sidebar from "./sidebar.generated.json";
 const REPO = "https://github.com/leolastforce/Chalice";
 
 export default defineConfig({
-	// Project pages live under the repo name: https://leolastforce.github.io/Chalice/
+	//https://leolastforce.github.io/Chalice/
 	base: "/Chalice/",
 	title: "Chalice",
-	description: "An opinionated bundle of extensions for the Pi agent harness.",
+	description: "Documentation site for leolastforce/Chalice Pi extension bundle",
 	// Generated links are extensionless; GitHub Pages serves .html for them.
 	cleanUrls: true,
 	themeConfig: {

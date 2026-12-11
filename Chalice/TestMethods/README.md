@@ -1,4 +1,3 @@
-> Chalice package, check out github.com/leolastforce/Chalice
 # Test methods
 
 ## Overview on how test methods works

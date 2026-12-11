@@ -29,7 +29,7 @@
     "src",
     "CHANGELOG.md",
     "LICENSE",
-    "README.md"
+    "LICENSE"
   ],
   "pi": {
     "extensions": [

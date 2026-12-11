@@ -1,7 +1,3 @@
-> This is a chalice package, check out github.com/leolastforce/Chalice
-
-> Works fine regardless of if you use the chalice ecosystem or not, just saying
-
 # Conversation Search Tool
 
 ## Overview on the conversation search tool

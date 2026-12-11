@@ -20,7 +20,7 @@
 	"files": [
 		"index.ts",
 		"digest.ts",
-		"README.md"
+		"digest.ts"
 	],
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",
