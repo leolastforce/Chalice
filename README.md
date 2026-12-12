@@ -94,6 +94,7 @@ See [CREDITS.md](CREDITS.md) for more details. If I missed you, please notify me
 Have a good day, -Leo out
 
 # Documentation
+https://leolastforce.github.io/Chalice/
 
 # Undo / redo
 
@@ -102,8 +103,6 @@ Have a good day, -Leo out
 Undo and redo works by tracking user prompt cycles, when a cycle changes files, a snapshot is saved about which files belong to that conversation turn.
 - When in a git repository, it tracks changes and normal files that are not ignored, which includes changes made by shell commands, which is the main differentiator.
 - When it ISN'T in a git repository, Chalice only snapshots paths that were directly used by Chalice's edit tools; edit, write, which means shell created files and edits are not covered, you will get a notice though.
-
-TLDR: It works with the shadow git repo method.
 
 ## Dirty guard
 
@@ -205,6 +204,7 @@ When the search happens, Chalice embeds that query with same provider and looks 
 - Voyage AI (Reccomended, considered to have the greatest indexing models overall.)
 - Openrouter (Generally perfectly fine and easy to set up)
 - Local OpenAI-compatible embeddings (See ## OpenAI-compatible embeddings provider information subcategory)
+- Custom OpenAI-compatible embeddings (any `/v1/embeddings` endpoint, set up in `/chalicesettings` -> Code index)
 
 ## Which files are indexed and how to explicitly ignore files?
 Each file that is included in the list below will not be indexed:
@@ -214,7 +214,7 @@ Each file that is included in the list below will not be indexed:
 - Entries in ```.contextignore```
 - Configured excluded directories, such as ```node_modules``` and ```dist```
 
-Additionally, it is checked if a file is binary, oversized (768 KiB+), and files matching known secret filename or content patterns for privacy. Change this with /index config.
+Additionally, it is checked if a file is binary, oversized (768 KiB+), and files matching known secret filename or content patterns for privacy. Change this in `/chalicesettings` -> Code index.
 
 ## How does index updating work?
 Alright so, you've indexed your project, and now you've added new changes, now what?
@@ -238,9 +238,9 @@ The first time you enable indexing with a remote provider, Chalice will ask you 
 I wanted to clarify on how the OpenAI-compatible provider worked as an option since it doesn't work out of the box.
 The local option connects to an embedding server running on your machine. It uses an OpenAI-compatible embeddings API, so the server needs to accept `POST /v1/embeddings` requests and return embedding vectors in the OpenAI response format. So, Chalice uses the server, and doesn't download or do anything from you.
 
-The default endpoint is `http://127.0.0.1:11434/v1/embeddings` with the model `nomic-embed-text`, which works with a compatible local setup such as Ollama. Make sure the server is running and the model is available before indexing. You can change the endpoint and model in `/index config`.
+The default endpoint is `http://127.0.0.1:11434/v1/embeddings` with the model `nomic-embed-text`, which works with a compatible local setup such as Ollama. Make sure the server is running and the model is available before indexing. You can change the endpoint and model in `/chalicesettings` -> Code index.
 
-The local provider needs no API key and makes embedding requests to the configured local endpoint instead of a remote provider. The index and vectors are stored locally too. The separate `custom` provider can also connect to an OpenAI-compatible endpoint; configure its base URL, model, and API key environment variable in `/index config`.
+The local provider needs no API key and makes embedding requests to the configured local endpoint instead of a remote provider. The index and vectors are stored locally too. The separate `custom` provider can also connect to an OpenAI-compatible endpoint; configure its base URL, model, and API key environment variable in `/chalicesettings` -> Code index.
 
 ## Other
 - The semantic index is stored in ~/.pi/agent/code-index/indexes/<project-hash>/ by default
@@ -252,10 +252,10 @@ Similar and inspired to the ChatGPT cross conversation memory feature, Chalice h
 
 - Global memories are available everywhere, this is the main thing
 - Project memories are specifically for the current working directory
-> Memory saving is enabled by default, change it in /settings --> Chalice Memory Saving
+> Memory saving is enabled by default, change it in /chalicesettings -> Memory -> Memory saving
 
 ## Where and how are the memories stored?
-By default memories are stored locally in ~/.chalice/agent/memory/ using one JSON file per "memory"
+By default memories are stored locally in ~/.pi/agent/memory/ using one JSON file per "memory"
 
 Memories have these fields:
 - Id - randomly generated UUID to identify the memory and it is also the file name(.json file extension)

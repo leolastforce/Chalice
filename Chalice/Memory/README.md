@@ -5,10 +5,10 @@ Similar and inspired to the ChatGPT cross conversation memory feature, Chalice h
 
 - Global memories are available everywhere, this is the main thing
 - Project memories are specifically for the current working directory
-> Memory saving is enabled by default, change it in /settings --> Chalice Memory Saving
+> Memory saving is enabled by default, change it in /chalicesettings -> Memory -> Memory saving
 
 ## Where and how are the memories stored?
-By default memories are stored locally in ~/.chalice/agent/memory/ using one JSON file per "memory"
+By default memories are stored locally in ~/.pi/agent/memory/ using one JSON file per "memory"
 
 Memories have these fields:
 - Id - randomly generated UUID to identify the memory and it is also the file name(.json file extension)
