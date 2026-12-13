@@ -86,13 +86,6 @@ const MODULES = [
 		description: "Single-agent delegation and scripted multi-agent workflows.",
 	},
 	{
-		name: "tests",
-		package: "test-methods",
-		version: "0.1.0",
-		description: "TESTMETHODS.md workflow for how changes were verified.",
-		aliases: ["test-methods"],
-	},
-	{
 		name: "themes",
 		version: "0.1.0",
 		description: "Chalice's theme pack, mirrored into Pi's theme directory.",

@@ -34,7 +34,6 @@ Flags: `--dry-run` prints the `pi` commands without running them, `--local` writ
 | `settings` | `@leolastforce/chalice-settings` |
 | `status-line` | `@leolastforce/chalice-status-line` |
 | `subagents` | `@leolastforce/chalice-subagents` |
-| `tests` | `@leolastforce/chalice-test-methods` |
 | `themes` | `@leolastforce/chalice-themes` |
 | `undo` | `@leolastforce/chalice-undo-redo` |
 | `web` | `@leolastforce/chalice-web-search` |
