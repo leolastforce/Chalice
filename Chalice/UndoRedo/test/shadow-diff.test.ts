@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -72,6 +72,18 @@ describe("diffAgainstSnapshot in a git workspace", () => {
     assert.match(diff.patch, /^-new$/m);
   });
 
+  it("honours zero context lines", async () => {
+    const { root, shadow } = await gitWorkspace();
+    await writeFile(join(root, "a.txt"), "one\n");
+    const before = await shadow.track();
+    await writeFile(join(root, "a.txt"), "one\ntwo\n");
+
+    const diff = await shadow.diffAgainstSnapshot(before, undefined, { contextLines: 0 });
+
+    assert.match(diff.patch, /^-two$/m);
+    assert.doesNotMatch(diff.patch, /^ one$/m, "0 context lines must not include the neighbouring line");
+  });
+
   it("reports a file deleted after the snapshot as one the restore recreates", async () => {
     const { root, shadow } = await gitWorkspace();
     await writeFile(join(root, "gone.txt"), "keep\nme\n");
@@ -95,6 +107,19 @@ describe("diffAgainstSnapshot in a git workspace", () => {
     assert.deepEqual(diff.files, []);
     assert.equal(diff.patch, "");
     assert.equal(diff.additions + diff.deletions, 0);
+  });
+
+  it("leaves the shadow index clean so the dirty guard still sees the workspace", async () => {
+    const { root, shadow } = await gitWorkspace();
+    await writeFile(join(root, "a.txt"), "one\n");
+    const before = await shadow.track();
+    await writeFile(join(root, "a.txt"), "one\ntwo\n");
+
+    const diff = await shadow.diffAgainstSnapshot(before);
+    assert.equal(diff.files.length, 1, "the preview still sees the pending change");
+    assert.deepEqual(await shadow.dirtyFiles(["a.txt"]), ["a.txt"], "the preview must not stage into the persistent index");
+    const leftovers = await readdir(join(shadow.getShadowGitDir()!, "preview")).catch(() => []);
+    assert.deepEqual(leftovers, [], "the scratch index is removed after the preview");
   });
 
   it("flags binary files without line counts", async () => {
@@ -158,6 +183,19 @@ describe("diffAgainstSnapshot in a non-git workspace", () => {
     assert.deepEqual(diff.files, [{ path: "gone.txt", additions: 2, deletions: 0, binary: false }]);
     assert.match(diff.patch, /^new file mode 100644$/m);
     assert.match(diff.patch, /^\+keep$/m);
+  });
+
+  it("leaves the shadow index untouched when previewing an explicit path", async () => {
+    const root = await tempDir("chalice-undo-redo-fs-");
+    const storageDir = join(await tempDir("chalice-undo-redo-store-"), "store");
+    const shadow = new ShadowGit(root, "session-fs", settings(storageDir));
+    await writeFile(join(root, "a.txt"), "one\n");
+    const before = await shadow.track(["a.txt"]);
+    await writeFile(join(root, "fresh.txt"), "new\n");
+
+    const diff = await shadow.diffAgainstSnapshot(before, ["fresh.txt"]);
+    assert.equal(diff.files.length, 1, "the preview still sees the new file");
+    assert.deepEqual(await shadow.dirtyFiles(["fresh.txt"]), ["fresh.txt"], "the preview must not stage into the persistent index");
   });
   it("returns nothing when no explicit paths are known", async () => {
     const root = await tempDir("chalice-undo-redo-fs-");
