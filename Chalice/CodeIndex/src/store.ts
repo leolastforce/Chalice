@@ -16,7 +16,7 @@ async function loadLanceDb(): Promise<typeof import("@lancedb/lancedb")> {
 	} catch (error) {
 		const detail = error instanceof Error ? error.message : String(error);
 		throw new Error(
-			`Code index could not load @lancedb/lancedb: ${detail}. Run \`npm install --ignore-scripts\` from the repo root, then retry.`,
+			`Code index could not load @lancedb/lancedb: ${detail}. Reinstall the package dependencies with \`npm install --ignore-scripts\` and retry.`,
 			{ cause: error },
 		);
 	}
