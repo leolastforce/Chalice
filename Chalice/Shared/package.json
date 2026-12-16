@@ -1,6 +1,6 @@
 {
 	"name": "@leolastforce/chalice-shared",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Chalice lib for settings storage and shared helpers used by Chalice modules.",
 	"type": "module",
 	"license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@leolastforce/chalice-welcome-screen",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Chalice module for header screens",
   "license": "MIT",
   "author": "leolastforce",
@@ -37,7 +37,7 @@
     ]
   },
   "dependencies": {
-    "@leolastforce/chalice-shared": "0.1.0"
+    "@leolastforce/chalice-shared": "0.1.1"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=0.80.6",

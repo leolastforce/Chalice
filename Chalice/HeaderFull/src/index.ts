@@ -255,8 +255,6 @@ const PENGUIN_BANNER = [
   String.raw`\___)=(___/ pi `,
 ];
 
-console.log(PENGUIN_BANNER.join("\n"));
-
 const LOGO_BANNERS: Record<LogoTypeMode, readonly string[]> = {
   square: SQUARE_BANNER,
   pi: PI_BANNER,

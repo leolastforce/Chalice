@@ -21,17 +21,17 @@ const MODULES = [
 	},
 	{
 		name: "basics",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "/changename, /username, /delete and the username prompt section.",
 	},
 	{
 		name: "code-index",
-		version: "0.1.0",
+		version: "0.1.2",
 		description: "Semantic code index and search tools backed by LanceDB.",
 	},
 	{
 		name: "conversation-history",
-		version: "0.1.1",
+		version: "0.1.2",
 		description: "Search excerpts from past local conversations.",
 	},
 	{
@@ -44,13 +44,13 @@ const MODULES = [
 	{
 		name: "header",
 		package: "welcome-screen",
-		version: "0.1.10",
+		version: "0.1.11",
 		description: "Custom startup header with banner modes, logo and tips.",
 		aliases: ["welcome-screen", "header-screen"],
 	},
 	{
 		name: "memory",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "Durable preferences and project facts across conversations.",
 	},
 	{
@@ -72,12 +72,12 @@ const MODULES = [
 	},
 	{
 		name: "settings",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "The /chalicesettings hub other modules register into.",
 	},
 	{
 		name: "status-line",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "Flat line under the editor: mode, cwd, branch, model, cost, context.",
 	},
 	{
@@ -87,13 +87,13 @@ const MODULES = [
 	},
 	{
 		name: "themes",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "Chalice's theme pack, mirrored into Pi's theme directory.",
 	},
 	{
 		name: "undo",
 		package: "undo-redo",
-		version: "0.1.4",
+		version: "0.1.6",
 		description: "Undo/redo for conversations and workspace changes.",
 		aliases: ["undo-redo"],
 	},

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generates the documentation site sources from the files that already exist in the repo:
- * every `Chalice/<Module>/README.md` becomes a module page, every
- * `Chalice/SubAgents/docs/<name>.md` becomes a subagents page, and the root `assets/` images are
- * copied into the site's public dir.
+ * every `Chalice/<Module>/README.md` becomes a module page, and images that a page references
+ * are copied into the site's public dir.
  *
  * The markdown stays where it is, so npm pages and the repo keep showing full docs and the site
  * cannot drift from them. Generated files are not committed; `npm run docs:build` regenerates them.
@@ -25,7 +24,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs");
 const MODULE_ROOT = join(ROOT, "Chalice");
 const BLOB = "https://github.com/leolastforce/Chalice/blob/main";
-const REPO_URL = "https://github.com/leolastforce/Chalice";
 
 /** A chalice banner blockquote at the top of a README. Site chrome already says this. */
 const BANNER = /^> This is a chalice (?:package|library)[^\n]*\n+/;
@@ -280,7 +278,7 @@ function copyAssets(assets) {
 	mkdirSync(target, { recursive: true });
 
 	const used = new Set();
-	for (const dir of ["modules", "subagents", "guide"]) {
+	for (const dir of ["modules", "guide"]) {
 		const root = join(DOCS, dir);
 		if (!existsSync(root)) continue;
 		for (const file of walkMarkdown(root)) {
@@ -291,37 +289,6 @@ function copyAssets(assets) {
 	for (const [source, route] of assets) {
 		if (used.has(route)) copyFileSync(join(ROOT, source), join(target, route));
 	}
-}
-
-/** Module pages link back to the subagents docs, and both share one route table. */
-function syncSubagentDocs(site) {
-	const source = join(MODULE_ROOT, "SubAgents", "docs");
-	if (!existsSync(source)) return [];
-
-	const items = [];
-	for (const name of readdirSync(source)
-		.filter((entry) => entry.endsWith(".md"))
-		.sort()) {
-		const absolute = join(source, name);
-		const path = repoPath(absolute);
-		const body = readFileSync(absolute, "utf8");
-		const slug = name.replace(/\.md$/, "");
-		const title = firstHeading(body) ?? humanize(slug);
-
-		writePage(
-			join(DOCS, "subagents", `${slug}.md`),
-			renderPage({ body, sourcePath: path, title, description: `Subagents: ${title}`, site }),
-		);
-		items.push({ text: title, link: site.routes[path] });
-	}
-
-	writePage(join(DOCS, "subagents", "index.md"), renderSubagentIndex(items));
-	return items;
-}
-
-function renderSubagentIndex(items) {
-	const list = items.map((item) => `- [${item.text}](${item.link})`).join("\n");
-	return `---\ntitle: Subagents\n---\n\n# Subagents\n\nGenerated from [\`Chalice/SubAgents/docs\`](${REPO_URL}/tree/main/Chalice/SubAgents/docs).\n\n${list}\n`;
 }
 
 function renderModuleIndex(modules) {
@@ -356,12 +323,6 @@ function main() {
 	const routes = {};
 	for (const module of moduleDirs)
 		routes[`Chalice/${posix.basename(module.dir)}/README.md`] = `/modules/${slugOf(module.pkgName)}`;
-	const subagentDocs = join(MODULE_ROOT, "SubAgents", "docs");
-	if (existsSync(subagentDocs)) {
-		for (const name of readdirSync(subagentDocs).filter((entry) => entry.endsWith(".md"))) {
-			routes[`Chalice/SubAgents/docs/${name}`] = `/subagents/${name.replace(/\.md$/, "")}`;
-		}
-	}
 
 	const cliReadme = join(ROOT, "cli", "README.md");
 	if (existsSync(cliReadme)) routes["cli/README.md"] = "/guide/cli";
@@ -405,15 +366,13 @@ function main() {
 	modules.sort((a, b) => a.title.localeCompare(b.title));
 	writePage(join(DOCS, "modules", "index.md"), renderModuleIndex(modules));
 
-	const subagentItems = syncSubagentDocs(site);
 	copyAssets(site.assets);
 
 	const sidebar = [{ text: "Guide", items: [{ text: "Install and CLI", link: "/guide/cli" }] }];
 	sidebar.push({ text: "Modules", items: modules.map(({ title, link }) => ({ text: title, link })) });
-	if (subagentItems.length > 0) sidebar.push({ text: "Subagents", items: subagentItems });
 
 	writePage(join(DOCS, ".vitepress", "sidebar.generated.json"), `${JSON.stringify(sidebar, null, "\t")}\n`);
-	console.log(`docs: ${modules.length} modules, ${subagentItems.length} subagent pages, 1 guide page`);
+	console.log(`docs: ${modules.length} module pages, 1 guide page`);
 }
 
 main();

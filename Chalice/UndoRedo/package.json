@@ -1,6 +1,6 @@
 {
   "name": "@leolastforce/chalice-undo-redo",
-  "version": "0.1.4",
+  "version": "0.1.6",
   "description": "[ORIGINAL EXTENSION: Yueby/pi-undo-redo] Chalice module for Undo/redo",
   "type": "module",
   "license": "MIT",

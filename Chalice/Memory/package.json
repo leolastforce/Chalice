@@ -1,6 +1,6 @@
 {
 	"name": "@leolastforce/chalice-memory",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Chalice module for agent memory entries and memory system",
 	"type": "module",
 	"license": "MIT",
@@ -9,7 +9,7 @@
 		"pi-package"
 	],
 	"dependencies": {
-		"@leolastforce/chalice-shared": "0.1.0"
+		"@leolastforce/chalice-shared": "0.1.1"
 	},
 	"pi": {
 		"extensions": [
