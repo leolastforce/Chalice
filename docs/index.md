@@ -23,7 +23,7 @@ npm install -g @leolastforce/chalice-cli
 chalice install memory subagents
 ```
 
-See [Install and CLI](/guide/cli) for flags and the full module list, and [Modules](/modules/) for what each one does.
+See [Install and CLI](/guide/cli) for flags and the full module list.
 
 ## Repository
 

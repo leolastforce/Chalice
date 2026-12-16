@@ -291,31 +291,6 @@ function copyAssets(assets) {
 	}
 }
 
-function renderModuleIndex(modules) {
-	const list = modules
-		.map((module) => `| [${module.title}](${module.link}) | ${module.description.replace(/\|/g, "\\|")} |`)
-		.join("\n");
-
-	return `---\ntitle: Modules\n---\n\n# Modules\n\nEvery Chalice module installs on its own. Name after \`chalice\` is the package suffix: \`npm install @leolastforce/chalice-<name>\`.\n\n| Module | Description |\n|:---|:---|\n${list}\n`;
-}
-
-function renderGuideIndex() {
-	const body = [
-		"# Install",
-		"",
-		"Chalice is a bundle of Pi extension packages. Install Pi first, then:",
-		"",
-		"```bash",
-		"npx @leolastforce/chalice-cli install",
-		"```",
-		"",
-		"Every module installs and works on its own, so you can remove the ones you do not want with `chalice remove <name>`.",
-		"See [Install and CLI](/guide/cli) for flags and module names, or [Modules](/modules/) for what each one does.",
-	];
-
-	return `---\ntitle: Install\n---\n\n${body.join("\n")}\n`;
-}
-
 function main() {
 	const moduleDirs = readModuleDirs();
 
@@ -333,7 +308,6 @@ function main() {
 	rmSync(join(DOCS, "subagents"), { recursive: true, force: true });
 	rmSync(join(DOCS, "guide"), { recursive: true, force: true });
 
-	writePage(join(DOCS, "guide", "index.md"), renderGuideIndex());
 	writePage(
 		join(DOCS, "guide", "cli.md"),
 		renderPage({
@@ -364,7 +338,6 @@ function main() {
 	}
 
 	modules.sort((a, b) => a.title.localeCompare(b.title));
-	writePage(join(DOCS, "modules", "index.md"), renderModuleIndex(modules));
 
 	copyAssets(site.assets);
 

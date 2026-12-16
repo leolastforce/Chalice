@@ -12,8 +12,6 @@ export default defineConfig({
 	cleanUrls: true,
 	themeConfig: {
 		nav: [
-			{ text: "Install", link: "/guide/" },
-			{ text: "Modules", link: "/modules/" },
 			{ text: "GitHub", link: REPO },
 		],
 		sidebar,
