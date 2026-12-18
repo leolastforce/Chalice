@@ -62,19 +62,16 @@ You need Pi beforehand for obvious reasons. After:
 - Active task (Agent status on what the agent is currently doing)
 
 ## Other
-- Appearance & Appearance Customisation:
-  - Themes
+- Appearance:
+  - 17 Themes
   - Status bar modes & Layouts
-  - Status bar Position & optional line border setting
-  - Welcome banner modes (Minimal, Full, none (/settings -> Welcome Banner type))
+  - Welcome banner modes (Minimal, Simple, Full, None (/settings -> Welcome Banner type))
   - Displayed status bar stats visibility (/settings -> Below input bar stats)
-  - Input indicator
-  - Bar animation when agent is running
 - Username reference - What the agents and other features refer to you as (disable in /settings).
-- Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage - alongside the Pi agent loop.
+- Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage, and the Pi agent loop is naturally minimal as well. If you're all in on context optimization consider getting something like Billion-context
 
 # Credits
-Chalice is made by leolastforce along with the forking of a collection of open-source repos, huge credits should go towards them: <br>
+Chalice is made by leolastforce along with the forking and editing of a collection of open-source repos to make this work! Huge credits should go towards them: <br>
 
 - Yueby - Undo/Redo
 - Chiyu Hao - Semantic file indexing
