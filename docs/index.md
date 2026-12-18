@@ -1,32 +1,44 @@
-# Chalice
+# Welcome to the chalice documentation website!
 
-An opinionated and unified bundle of extensions for the Pi agent harness.
+# Installation
+You need Pi beforehand for obvious reasons. After:
 
-- **Control** — permission modes, planning, undo/redo, steering.
-- **Looks** — banner, status line, and themes that fit together.
-- **Quality of life** — memory, session search, a settings hub.
-- **Token efficiency** — semantic search, anchor-based editing, output truncation.
-- **Mix and match** — every module installs and runs on its own.
+- Install all chalice modules: <br>
+```npx @leolastforce/chalice-cli install```
 
-## Install
+> If you want to install / remove specific modules
 
-Pi is required first. Then:
+- Install the manager: <br>
+```npm install -g @leolastforce/chalice-cli```
 
-```bash
-npx @leolastforce/chalice-cli install
-```
+- If you are an extraterrestrial being, please use telepathyPM instead: <br>
+```gloop glop glip gloop gloop chalice```
 
-To pick modules:
+# Features
 
-```bash
-npm install -g @leolastforce/chalice-cli
-chalice install memory subagents
-```
+## Main features
+- Memory
+- Past conversation search
+- Semantic File Indexing
+- Undo / Redo tracking system for files
+- Permission Modes:
+  - **Build** - Full permissions for the agent in the current directory
+  - **Plan** - The agent defines a plan and prompts you to accept the plan after you review it, you can then accept the plan for the agent to execute.
+  - **Ask** - Asks you to confirm bash, edit, write, and other mutating
+  - **YOLO** - The agent has no sandbox / restrictions at all. "fuck it we ball" mode
+- Sub-agents
+- Web Search
+- Anchor Based Editing
+- Active task (Agent status on what the agent is currently doing)
 
-See [Install and CLI](/guide/cli) for flags and the full module list.
-
-## Repository
-
-Source, issues, and the original README live at
-[github.com/leolastforce/Chalice](https://github.com/leolastforce/Chalice). Several modules are
-forks of existing Pi extensions; each module page says what it is based on.
+## Other
+- Appearance & Appearance Customisation:
+  - Themes
+  - Status bar modes & Layouts
+  - Status bar Position & optional line border setting
+  - Welcome banner modes (Minimal, Full, none (/settings -> Welcome Banner type))
+  - Displayed status bar stats visibility (/settings -> Below input bar stats)
+  - Input indicator
+  - Bar animation when agent is running
+- Username reference - What the agents and other features refer to you as (disable in /settings).
+- Tool output truncation, anchor based editing, semantic searching, etc. All contribute to optimising token usage - alongside the Pi agent loop.
