@@ -12,8 +12,44 @@ export interface StatusLineSegment {
 	color: ThemeColor;
 }
 
+/** One workflow option in the status-line mode badge. */
+export interface ModeOption {
+	name: string;
+	label: string;
+}
+
+/** Structured mode badge emitted by the permission-modes extension. */
+export interface ModeBadge {
+	workflow: string;
+	options: ModeOption[];
+	policy: string;
+	policyLabel: string;
+}
+
+/** Structured payload, or a legacy plain mode label string. */
+export type ModeState = ModeBadge | string;
+
+/** Validate and normalize the `chalice:mode-state` event payload. */
+export function parseModeState(value: unknown): ModeState | undefined {
+	if (typeof value === "string") return value;
+	if (!value || typeof value !== "object") return undefined;
+	const record = value as Record<string, unknown>;
+	if (typeof record.workflow !== "string" || typeof record.policy !== "string" || typeof record.policyLabel !== "string") return undefined;
+	if (!Array.isArray(record.options)) return undefined;
+	const options: ModeOption[] = [];
+	for (const raw of record.options) {
+		if (!raw || typeof raw !== "object") continue;
+		const option = raw as Record<string, unknown>;
+		if (typeof option.name === "string" && typeof option.label === "string") {
+			options.push({ name: option.name, label: option.label });
+		}
+	}
+	if (options.length === 0) return undefined;
+	return { workflow: record.workflow, options, policy: record.policy, policyLabel: record.policyLabel };
+}
+
 export interface StatusLineSnapshot {
-	mode?: string;
+	mode?: ModeState;
 	cwd: string;
 	branch?: string;
 	modelId?: string;
@@ -37,6 +73,29 @@ function modeLabel(value: string): string {
 	const known = MODE_LABELS[value.toLowerCase()];
 	if (known) return known;
 	return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/** Build the mode badge segment: workflow options (● active / ○ inactive) and the policy. */
+function modeSegment(mode: ModeState, theme: Theme): StatusLineSegment {
+	if (typeof mode === "string") {
+		const label = modeLabel(mode);
+		return { key: "mode", text: label, styled: theme.bold(theme.fg("accent", label)), color: "accent" };
+	}
+	const options = mode.options.map((option) => {
+		const active = option.name === mode.workflow;
+		const label = `${active ? "●" : "○"} ${option.label}`;
+		return {
+			text: label,
+			styled: active ? theme.bold(theme.fg("accent", label)) : theme.fg("muted", label),
+		};
+	});
+	const policyText = `▶▶ ${mode.policyLabel}`;
+	return {
+		key: "mode",
+		text: `${options.map((option) => option.text).join(" ")}  ${policyText}`,
+		styled: `${options.map((option) => option.styled).join(" ")}  ${theme.bold(theme.fg("accent", policyText))}`,
+		color: "accent",
+	};
 }
 
 /** Compact token counts, matching Pi's own footer formatting. */
@@ -67,8 +126,7 @@ export function buildSegments(
 ): StatusLineSegment[] {
 	const segments: StatusLineSegment[] = [];
 	if (visible("mode") && snapshot.mode) {
-		const label = modeLabel(snapshot.mode);
-		segments.push({ key: "mode", text: label, styled: theme.bold(theme.fg("accent", label)), color: "accent" });
+		segments.push(modeSegment(snapshot.mode, theme));
 	}
 	if (visible("cwd") && snapshot.cwd) {
 		segments.push({ key: "cwd", text: snapshot.cwd, styled: theme.fg("muted", snapshot.cwd), color: "muted" });

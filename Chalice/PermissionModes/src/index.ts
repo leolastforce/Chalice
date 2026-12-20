@@ -68,6 +68,14 @@ import { createShowPlanTool } from "./show-plan.ts";
 export type WorkflowName = "act" | "plan";
 export type PolicyName = "project" | "ask" | "yolo";
 
+/** Payload emitted on `chalice:mode-state` for the status-line badge. */
+export interface ModeStatePayload {
+  workflow: string;
+  options: { name: string; label: string }[];
+  policy: string;
+  policyLabel: string;
+}
+
 /** Match an older alias (or just lowercase the input) for a workflow name. */
 export function normalizeWorkflowName(name: unknown): string | undefined {
   if (typeof name !== "string") return undefined;
@@ -121,7 +129,18 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
   const currentWorkflow = (): WorkflowDef => pickDef(config.workflows, workflowName, config.defaultWorkflow);
   const currentPolicy = (): PolicyDef => pickDef(config.policies, policyName, config.defaultPolicy);
   const currentMode = (): ModeDef => composeMode(currentWorkflow(), currentPolicy());
-  const stateDisplayLabel = (): string => `${currentWorkflow().label} · ${currentPolicy().label}`;
+  const modeStatePayload = (): ModeStatePayload => ({
+    workflow: workflowName,
+    options: config.workflowCycleOrder.map((name) => ({
+      name,
+      label: pickDef(config.workflows, name, config.defaultWorkflow).label,
+    })),
+    policy: policyName,
+    policyLabel: currentPolicy().label,
+  });
+  const emitModeState = (): void => {
+    pi.events.emit("chalice:mode-state", modeStatePayload());
+  };
   const stateKey = (): string => `${workflowName}:${policyName}`;
 
   let scratchDir: string | undefined;
@@ -237,7 +256,7 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     const m = currentMode();
     await sandbox.applyProfile(runtimeProfile(m));
     applyToolVisibility();
-    pi.events.emit("chalice:mode-state", stateDisplayLabel());
+    emitModeState();
 
     if (persist) {
       pi.appendEntry<PermState>(STATE_ENTRY, { workflow: workflowName, policy: policyName });
@@ -543,7 +562,7 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       if (matchWorkflow) workflowName = wf!;
       if (matchPolicy) policyName = pol!;
       applyToolVisibility();
-      pi.events.emit("chalice:mode-state", stateDisplayLabel());
+      emitModeState();
     }
   });
 

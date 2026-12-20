@@ -9,7 +9,7 @@ import {
 } from "@leolastforce/chalice-shared";
 import { StatusFooterComponent } from "./footer.ts";
 import { formatCwd, readGitBranch } from "./git.ts";
-import { StatusLineComponent, type StatusLineSnapshot } from "./status-line.ts";
+import { StatusLineComponent, type ModeState, type StatusLineSnapshot, parseModeState } from "./status-line.ts";
 
 const WIDGET_KEY = "chalice-status-line";
 /** Emitted by the permission-modes extension whenever the active chalice mode changes. */
@@ -96,7 +96,7 @@ function sessionCost(ctx: ExtensionContext, cache: CostCache): number {
 
 function createSnapshot(
 	ctx: ExtensionContext,
-	mode: () => string | undefined,
+	mode: () => ModeState | undefined,
 	cost: () => number,
 	statuses: () => ReadonlyMap<string, string> | undefined,
 ): () => StatusLineSnapshot {
@@ -118,7 +118,7 @@ function createSnapshot(
 }
 
 export default function statusLineExtension(pi: ExtensionAPI): void {
-	let modeName: string | undefined;
+	let modeState: ModeState | undefined;
 	let requestRender: (() => void) | undefined;
 	let latestCtx: ExtensionContext | undefined;
 	/** Footer provider, captured from our own footer factory: it owns setStatus() texts. */
@@ -137,7 +137,7 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 		}
 		const snapshot = createSnapshot(
 			ctx,
-			() => modeName,
+			() => modeState,
 			() => sessionCost(ctx, costCache),
 			() => latestFooterData?.getExtensionStatuses(),
 		);
@@ -168,7 +168,7 @@ export default function statusLineExtension(pi: ExtensionAPI): void {
 	registerChaliceSettingsSection(pi, STATUS_LINE_SECTION);
 
 	pi.events.on(MODE_EVENT, (value) => {
-		modeName = typeof value === "string" ? value : undefined;
+		modeState = parseModeState(value);
 		requestRender?.();
 	});
 
