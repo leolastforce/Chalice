@@ -7,19 +7,14 @@
  *   1. Pre-execution Tool Call Acceptance (allow, ask/prompt, or block)
  *   2. Command & Bash Acceptance (AST analysis, sandbox enforcement, privilege/escape gating)
  *   3. Network Domain Acceptance (session grants, live user ask, domain persistence)
- *   4. Plan Review & Handoff (Plan mode -> show_plan result acceptance and transition to Build)
+ *   4. Plan Review & Handoff (Plan workflow -> show_plan result acceptance and transition to Act)
  */
 
 import type { ExtensionContext, ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import { type DenyOption, SessionApprovals, askWithSession } from "./approvals.ts";
 import { bashExecPlan, bashGate } from "./bash-enforce.ts";
 import { analyzeBash, escapeTargetFromReason, escapingPaths } from "./bash-parse.ts";
-import {
-  type NetAskResult,
-  NetworkSession,
-  isHostAllowed,
-  normalizeDomain,
-} from "./network.ts";
+import { type NetAskResult, NetworkSession, isHostAllowed, normalizeDomain } from "./network.ts";
 import {
   blockablePath,
   canonicalPath,
@@ -31,7 +26,6 @@ import {
   sandboxAllowedRoots,
 } from "./paths.ts";
 import {
-  DEFAULT_APPROVE_MODE,
   PLAN_ENTRY,
   type PendingPlan,
   type PlanEntry,
@@ -43,7 +37,6 @@ import {
 import { decide, decideBashChain } from "./resolve.ts";
 import type { SandboxController } from "./sandbox.ts";
 import type { Action, ModeDef, PermissionModeConfig, Surface } from "./schema.ts";
-
 
 const FILE_TOOL_SURFACE: Record<string, Surface> = {
   read: "read",
@@ -69,14 +62,13 @@ export class AcceptanceCoordinator {
   private planShownThisRun = false;
   private planPrompting = false;
   private approvingPlan = false;
-  private approveModeWarned = false;
   private readonly root: string;
   private readonly approvals: SessionApprovals;
   private readonly net: NetworkSession;
   private readonly sandbox: SandboxController;
   private readonly getConfig: () => PermissionModeConfig;
-  private readonly getModeName: () => string;
-  private readonly setMode: (name: string, ctx: ExtensionContext) => Promise<void>;
+  private readonly getStateKey: () => string;
+  private readonly setWorkflow: (name: string, ctx: ExtensionContext) => Promise<void>;
   private readonly sendFollowUp: (text: string) => void;
   private readonly appendSessionEntry: <T>(customType: string, data: T) => void;
   private readonly resolveAnchorTarget?: (ctx: ExtensionContext, first: string, last?: string) => Promise<string>;
@@ -87,8 +79,8 @@ export class AcceptanceCoordinator {
     net: NetworkSession,
     sandbox: SandboxController,
     getConfig: () => PermissionModeConfig,
-    getModeName: () => string,
-    setMode: (name: string, ctx: ExtensionContext) => Promise<void>,
+    getStateKey: () => string,
+    setWorkflow: (name: string, ctx: ExtensionContext) => Promise<void>,
     sendFollowUp: (text: string) => void,
     appendSessionEntry: <T>(customType: string, data: T) => void,
     resolveAnchorTarget?: (ctx: ExtensionContext, first: string, last?: string) => Promise<string>,
@@ -98,8 +90,8 @@ export class AcceptanceCoordinator {
     this.net = net;
     this.sandbox = sandbox;
     this.getConfig = getConfig;
-    this.getModeName = getModeName;
-    this.setMode = setMode;
+    this.getStateKey = getStateKey;
+    this.setWorkflow = setWorkflow;
     this.sendFollowUp = sendFollowUp;
     this.appendSessionEntry = appendSessionEntry;
     this.resolveAnchorTarget = resolveAnchorTarget;
@@ -142,34 +134,19 @@ export class AcceptanceCoordinator {
     return this.approvedUnsandboxed.delete(id);
   }
 
-  private approveModeName(): string {
-    return this.getConfig().plan?.approveMode ?? DEFAULT_APPROVE_MODE;
-  }
-
-  private approveModeDef(ctx: ExtensionContext): ModeDef | undefined {
-    const target = this.approveModeName();
-    const config = this.getConfig();
-    if (target in config.modes) return config.modes[target];
-    if (!this.approveModeWarned) {
-      this.approveModeWarned = true;
+  async approvePlan(ctx: ExtensionContext): Promise<boolean> {
+    const plan = this.pendingPlan;
+    if (!plan) return false;
+    if (plan.sha && planHash(this.root, plan.path) !== plan.sha) {
       ctx.ui.notify(
-        `permission-mode: plan.approveMode "${target}" is not a defined mode; plan approval is off until it is fixed`,
+        `permission-mode: ${plan.path} changed since it was shown; ask for show_plan again before approving`,
         "warning",
       );
-    }
-    return undefined;
-  }
-
-  async approvePlan(ctx: ExtensionContext, target = this.approveModeName()): Promise<boolean> {
-    const plan = this.pendingPlan;
-    if (!plan || (target === this.approveModeName() && !this.approveModeDef(ctx)) || !(target in this.getConfig().modes)) return false;
-    if (plan.sha && planHash(this.root, plan.path) !== plan.sha) {
-      ctx.ui.notify(`permission-mode: ${plan.path} changed since it was shown; ask for show_plan again before approving`, "warning");
       return false;
     }
     this.approvingPlan = true;
     try {
-      if (this.getModeName() !== target) await this.setMode(target, ctx);
+      await this.setWorkflow("act", ctx);
     } finally {
       this.approvingPlan = false;
     }
@@ -183,18 +160,13 @@ export class AcceptanceCoordinator {
   async offerPlanApproval(ctx: ExtensionContext, currentMode: ModeDef): Promise<void> {
     const plan = this.pendingPlan;
     if (!plan || plan.declined || this.planPrompting || !ctx.hasUI) return;
-    const target = this.approveModeDef(ctx);
-    if (!target) return;
     this.planPrompting = true;
     try {
-      const modes = this.getConfig().modes;
-      const targets = [...new Set([this.approveModeName(), "ask", "yolo"])].filter((name) => name in modes);
-      const options = targets.map((name) => `Accept: switch to ${modes[name].label} and implement it`);
+      const accept = "Accept: switch to Act and implement it";
       const decline = `Decline: keep refining in ${currentMode.label}`;
-      const choice = await ctx.ui.select(`Plan ready: ${plan.path}`, [...options, decline]);
-      const selected = options.indexOf(choice ?? "");
-      if (selected !== -1) {
-        await this.approvePlan(ctx, targets[selected]);
+      const choice = await ctx.ui.select(`Plan ready: ${plan.path}`, [accept, decline]);
+      if (choice === accept) {
+        await this.approvePlan(ctx);
       } else {
         plan.declined = true;
       }
@@ -203,17 +175,16 @@ export class AcceptanceCoordinator {
     }
   }
 
-  async checkManualModeSwitchPlanPrompt(nextMode: string, ctx: ExtensionContext): Promise<void> {
-    if (this.pendingPlan && !this.approvingPlan && ctx.hasUI && nextMode === this.approveModeName()) {
+  async checkManualModeSwitchPlanPrompt(nextWorkflow: string, nextLabel: string, ctx: ExtensionContext): Promise<void> {
+    if (this.pendingPlan && !this.approvingPlan && ctx.hasUI && nextWorkflow === "act") {
       const plan = this.pendingPlan;
       const yes = await ctx.ui.confirm(
         `Implement ${plan.path} now?`,
-        `Yes sends the approval message to the model. No leaves you in ${nextMode} with nothing sent (/plan approve later).`,
+        `Yes sends the approval message to the model. No leaves you in ${nextLabel} with nothing sent (/plan approve later).`,
       );
       if (yes) await this.approvePlan(ctx);
     }
   }
-
   private promptAllow(
     ctx: ExtensionContext,
     surface: Surface,
@@ -225,7 +196,7 @@ export class AcceptanceCoordinator {
     return askWithSession(
       { hasUI: ctx.hasUI, select: (t, o) => ctx.ui.select(t, o) },
       this.approvals,
-      this.getModeName(),
+      this.getStateKey(),
       surface,
       target,
       title,
@@ -278,7 +249,6 @@ export class AcceptanceCoordinator {
     },
   ): Promise<ToolCallDecision | undefined> {
     const { toolName } = event;
-    const modeName = this.getModeName();
     const { mode, effectiveSandbox, blocked, learnForever } = opts;
 
     const input = event.input as Record<string, unknown>;
@@ -302,7 +272,10 @@ export class AcceptanceCoordinator {
         return { block: true, terminate: true, reason: error instanceof Error ? error.message : String(error) };
       }
     }
-    if (inPath === undefined && (toolName === "grep" || toolName === "anchor_grep" || toolName === "find" || toolName === "ls")) {
+    if (
+      inPath === undefined &&
+      (toolName === "grep" || toolName === "anchor_grep" || toolName === "find" || toolName === "ls")
+    ) {
       inPath = ctx.cwd;
     }
     if (inPath !== undefined && inPath.includes("\0")) {
@@ -311,7 +284,8 @@ export class AcceptanceCoordinator {
 
     const bounds = sandboxAllowedRoots(this.root, effectiveSandbox);
 
-    const isEdit = toolName === "edit" || toolName === "replace" || toolName === "insert" || toolName === "undo_last_change";
+    const isEdit =
+      toolName === "edit" || toolName === "replace" || toolName === "insert" || toolName === "undo_last_change";
     if (!mode.bypassProtectedPaths && (isEdit || toolName === "write") && inPath !== undefined) {
       if (isProtectedWrite(this.root, inPath)) {
         if (ctx.hasUI) ctx.ui.notify(`Blocked write to protected path: ${inPath}`, "warning");
@@ -347,7 +321,8 @@ export class AcceptanceCoordinator {
             : escapingPaths(analysis.commands, this.root, bounds)
           : [];
         const hit = targets.map((t) => canonicalPath(this.root, t)).find((t) => blocked.covers(t));
-        if (hit) return { block: true, terminate: true, reason: `Path ${displayPath(hit)} is blocked for this session` };
+        if (hit)
+          return { block: true, terminate: true, reason: `Path ${displayPath(hit)} is blocked for this session` };
         const denyAnd = this.denyAndBlock(ctx, targets, effectiveSandbox, blocked);
         if (!(await this.promptAllow(ctx, "bash", keys, gate.title, undefined, denyAnd))) {
           return { block: true, terminate: true, reason: gate.reason };
@@ -393,10 +368,17 @@ export class AcceptanceCoordinator {
     if (toolName !== "show_plan" && toolName !== "request_network_access" && !FILE_TOOL_SURFACE[toolName]) {
       const permissionKey = toolName === "memory" && input.action === "list" ? "memory:list" : toolName;
       const action = decide(mode, "tool", permissionKey);
-      if (action === "deny") return { block: true, terminate: true, reason: `Tool "${toolName}" blocked by ${mode.label}` };
+      if (action === "deny")
+        return { block: true, terminate: true, reason: `Tool "${toolName}" blocked by ${mode.label}` };
       if (
         action === "ask" &&
-        !(await this.promptAllow(ctx, "tool", permissionKey, `Tool "${permissionKey}" — allow?`, learnForever?.("tool", permissionKey)))
+        !(await this.promptAllow(
+          ctx,
+          "tool",
+          permissionKey,
+          `Tool "${permissionKey}" — allow?`,
+          learnForever?.("tool", permissionKey),
+        ))
       ) {
         return { block: true, terminate: true, reason: "tool blocked" };
       }
@@ -404,7 +386,6 @@ export class AcceptanceCoordinator {
 
     return undefined;
   }
-
 
   async handleLiveNetworkAsk(
     host: string,

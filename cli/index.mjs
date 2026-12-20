@@ -62,7 +62,7 @@ const MODULES = [
 		name: "modes",
 		package: "permission-modes",
 		version: "0.1.0",
-		description: "Build/Plan/Ask/YOLO modes with tool allocation and sandboxing.",
+		description: "Act/Plan workflows and Ask/Project Auto/YOLO policies with tool allocation and sandboxing.",
 		aliases: ["permission-modes"],
 	},
 	{

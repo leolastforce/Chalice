@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/wynainfo/pi-permission-modes/main/schemas/permission-mode.schema.json",
   "title": "permission-mode configuration",
-  "description": "Declarative permission modes for the pi coding agent. Global config has full authority; project config (.pi/permission-mode.json) is tighten-only.",
+  "description": "Declarative workflow (Act | Plan) and execution-policy (Ask | Project Auto | YOLO) definitions for the pi coding agent. Global config has full authority; project config (.pi/permission-mode.json) is tighten-only.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -15,26 +15,39 @@
       "type": "string",
       "description": "Extension version whose stock defaults you reviewed this file against. Silences 'outdated default' warnings until the shipped defaults change again. Global config only."
     },
-    "defaultMode": {
+    "defaultWorkflow": {
       "type": "string",
-      "description": "Name of the mode a new session starts in."
+      "description": "Name of the workflow a new session starts in."
     },
-    "cycleOrder": {
+    "defaultPolicy": {
+      "type": "string",
+      "description": "Name of the execution policy a new session starts in."
+    },
+    "workflowCycleOrder": {
       "type": "array",
-      "description": "Order modes are cycled with alt+m or tab; also the display order.",
+      "description": "Order workflows are cycled with alt+m; also the display order.",
       "items": { "type": "string" }
     },
-    "modes": {
+    "policyCycleOrder": {
+      "type": "array",
+      "description": "Order policies are cycled with alt+p; also the display order.",
+      "items": { "type": "string" }
+    },
+    "workflows": {
       "type": "object",
-      "description": "Map of mode name → mode definition.",
-      "additionalProperties": { "$ref": "#/$defs/mode" }
+      "description": "Map of workflow name → workflow definition (overlay over the active policy).",
+      "additionalProperties": { "$ref": "#/$defs/workflow" }
+    },
+    "policies": {
+      "type": "object",
+      "description": "Map of policy name → policy definition (sandbox profile + base permission policy).",
+      "additionalProperties": { "$ref": "#/$defs/policy" }
     },
     "plan": {
       "type": "object",
       "additionalProperties": false,
-      "description": "One-step plan approval (the Accept / Decline prompt after show_plan, the confirm on switching to the approve mode, /plan approve). Global config only.",
+      "description": "One-step plan approval (the Accept / Decline prompt after show_plan, the confirm on switching to Act, /plan approve). Global config only.",
       "properties": {
-        "approveMode": { "type": "string", "description": "Mode to switch to when a plan is accepted. Default: build." },
         "approveMessage": { "type": "string", "description": "User message that starts the implementing turn; {path} is replaced by the plan path. Default: The plan in `{path}` is approved. Implement it now." }
       }
     }
@@ -57,10 +70,10 @@
     "sandbox": {
       "type": "object",
       "additionalProperties": false,
-      "description": "OS sandbox profile for the mode.",
+      "description": "OS sandbox profile, or the constraints a workflow layers over the active policy.",
       "properties": {
-        "enabled": { "type": "boolean", "description": "false = run bash unsandboxed (YOLO-style)." },
-        "writable": { "type": "boolean", "description": "false = bash runs read-only (Plan-style)." },
+        "enabled": { "type": "boolean", "description": "false = run bash unsandboxed (YOLO policy)." },
+        "writable": { "type": "boolean", "description": "false = bash runs read-only (Plan workflow)." },
         "askOnBlockedHost": { "type": "boolean", "description": "Ask the user live when bash tries a host outside the allowlist (default true). false = silent deny. Projects may set false, never true." },
         "allowWrite": { "type": "array", "items": { "type": "string" } },
         "denyWrite": { "type": "array", "items": { "type": "string" } },
@@ -95,19 +108,37 @@
         "skill": { "$ref": "#/$defs/surfaceValue", "description": "Skills, by name (gated at /skill:<name>)." }
       }
     },
-    "mode": {
+    "workflow": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Act | Plan layer. Overlays the policy: its permission entries are a most-restrictive layer, its sandbox fields win.",
       "properties": {
-        "label": { "type": "string", "description": "Footer label." },
-        "color": { "enum": ["muted", "mdLink", "accent", "error"], "description": "Footer label color." },
-        "systemPrompt": { "type": "string", "description": "System prompt to inject; '@plan' resolves to the dated Plan-mode prompt." },
-        "injectSandboxInfo": { "type": "boolean", "description": "Inject the mode's sandbox boundaries (writable paths, denied reads, network allowlist) into the system prompt each turn (default true). Modes with sandbox.enabled:false never inject." },
-        "sandbox": { "$ref": "#/$defs/sandbox" },
+        "label": { "type": "string", "description": "Label shown in the status line and prompts." },
+        "color": { "enum": ["muted", "mdLink", "accent", "error"] },
+        "systemPrompt": { "type": "string", "description": "System prompt to inject; '@plan' resolves to the dated Plan-mode prompt. Takes precedence over the policy prompt." },
+        "injectSandboxInfo": { "type": "boolean" },
+        "sandbox": { "$ref": "#/$defs/sandbox", "description": "Sandbox constraints layered over the policy; fields present here win." },
+        "permission": { "$ref": "#/$defs/permission", "description": "Most-restrictive permission layer applied after the policy." },
+        "hideTools": { "type": "array", "items": { "type": "string" } },
+        "bypassProtectedPaths": { "type": "boolean" }
+      },
+      "required": ["label", "color"]
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Ask | Project Auto | YOLO layer: owns the sandbox profile and base permission policy.",
+      "properties": {
+        "label": { "type": "string", "description": "Label shown in the status line and prompts." },
+        "color": { "enum": ["muted", "mdLink", "accent", "error"] },
+        "systemPrompt": { "type": "string", "description": "System prompt used when the active workflow defines none." },
+        "injectSandboxInfo": { "type": "boolean", "description": "Inject the policy's sandbox boundaries (writable paths, denied reads, network allowlist) into the system prompt each turn (default true). Policies with sandbox.enabled:false never inject." },
+        "sandbox": { "$ref": "#/$defs/sandbox", "required": ["enabled", "writable"] },
         "permission": { "$ref": "#/$defs/permission" },
-        "hideTools": { "type": "array", "items": { "type": "string" }, "description": "Tools hidden from the model in this mode." },
-        "bypassProtectedPaths": { "type": "boolean", "description": "Skip the .git/.env/dotfile write backstop (only trusted modes)." }
-      }
+        "hideTools": { "type": "array", "items": { "type": "string" }, "description": "Tools hidden from the model while this policy is active." },
+        "bypassProtectedPaths": { "type": "boolean", "description": "Skip the .git/.env/dotfile write backstop (only trusted policies)." }
+      },
+      "required": ["label", "color", "sandbox"]
     }
   }
 }

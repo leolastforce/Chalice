@@ -1,9 +1,16 @@
 /**
- * Mode schema — the declarative vocabulary a permission mode is built from.
+ * Mode schema — the declarative vocabulary a permission state is built from.
  *
- * A MODE is data: a named bundle of a sandbox profile, an allow/ask/deny
- * permission policy keyed by surface, plus UI metadata (label/color), an
- * optional system-prompt injection, and a hidden-tools list.
+ * Two independent axes compose into one effective MODE:
+ *   - workflows: what the agent is doing (Act | Plan). A workflow is an overlay:
+ *     optional system prompt, tool hiding, sandbox constraints, and an extra
+ *     most-restrictive permission layer.
+ *   - policies: how much is auto-approved (Ask | Project Auto | YOLO). A policy
+ *     owns the sandbox profile, the base allow/ask/deny policy keyed by surface,
+ *     and the protected-path backstop switch.
+ *
+ * A MODE is data: the composed bundle the resolver and acceptance coordinator
+ * evaluate (sandbox profile, permission layers, UI metadata, prompt injection).
  */
 
 import type { PlanApprovalConfig } from "./plan-approval.ts";
@@ -66,7 +73,7 @@ export const FILE_SURFACES: Surface[] = ["read", "write", "edit", "grep", "find"
 export type ModeColor = "muted" | "mdLink" | "accent" | "error";
 
 /**
- * The OS-sandbox profile for a mode. `enabled:false` runs bash unsandboxed
+ * The OS-sandbox profile for a policy. `enabled:false` runs bash unsandboxed
  * (YOLO); `writable:false` confines bash to reads (Plan). The filesystem/network
  * fields feed @anthropic-ai/sandbox-runtime.
  */
@@ -92,32 +99,58 @@ export interface SandboxProfile {
   askOnBlockedHost?: boolean;
 }
 
-/** One named mode. */
-export interface ModeDef {
+/** The Act | Plan layer. Every field is optional overlay data. */
+export interface WorkflowDef {
   label: string;
   color: ModeColor;
   /**
-   * Optional system-prompt injected via before_agent_start while this mode is
-   * active. The sentinel `"@plan"` is resolved at runtime to the date-stamped
+   * Optional system-prompt injected via before_agent_start while this workflow
+   * is active. The sentinel `"@plan"` is resolved at runtime to the date-stamped
    * `planModeSystemPrompt(today)`; any other string is injected verbatim.
    */
   systemPrompt?: string;
   /**
-   * Inject a factual description of this mode's sandbox boundaries (writable
-   * paths, denied reads, network allowlist, prompt flow) into the system
-   * prompt each turn, so the model picks paths/domains that work instead of
-   * discovering the sandbox through failed commands. Defaults to true; set
-   * false to opt out. Modes with `sandbox.enabled: false` never inject.
+   * Inject a factual description of the sandbox boundaries into the system
+   * prompt each turn. Defaults to the policy's setting.
+   */
+  injectSandboxInfo?: boolean;
+  /**
+   * Sandbox constraints layered over the active policy: fields present here win.
+   * Plan uses `{enabled:true, writable:false}` so YOLO cannot unlock writes.
+   */
+  sandbox?: Partial<SandboxProfile>;
+  /** Extra most-restrictive permission layer applied after the policy. */
+  permission?: Partial<Record<Surface, SurfaceValue>>;
+  /** Tool names hidden from the model while this workflow is active. */
+  hideTools?: string[];
+  /** Override the policy's protected-path backstop switch. */
+  bypassProtectedPaths?: boolean;
+  /**
+   * Internal (NOT part of the JSON schema): a project config's tighten-only
+   * permission overlay, set by the loader.
+   */
+  projectOverlay?: Partial<Record<Surface, SurfaceValue>>;
+}
+
+/** The execution-policy layer (Ask | Project Auto | YOLO). */
+export interface PolicyDef {
+  label: string;
+  color: ModeColor;
+  /** System prompt used when the active workflow does not define one. */
+  systemPrompt?: string;
+  /**
+   * Inject a factual description of this policy's sandbox boundaries into the
+   * system prompt each turn (default true). Modes with `sandbox.enabled:false`
+   * never inject.
    */
   injectSandboxInfo?: boolean;
   sandbox: SandboxProfile;
   permission: Partial<Record<Surface, SurfaceValue>>;
-  /** Tool names hidden from the model while this mode is active. */
+  /** Tool names hidden from the model while this policy is active. */
   hideTools?: string[];
   /**
    * Skip the hard protected-path backstop (`.git`, `.env`, dotfiles) for file
-   * tools. Defaults to false — the backstop applies in every mode unless a mode
-   * explicitly trusts everything. Only YOLO sets this true.
+   * tools. Defaults to false. Only YOLO sets this true.
    */
   bypassProtectedPaths?: boolean;
   /**
@@ -129,24 +162,65 @@ export interface ModeDef {
   projectOverlay?: Partial<Record<Surface, SurfaceValue>>;
 }
 
-/** Top-level config: the mode registry plus cycle/default metadata. */
+/** One effective mode: a workflow composed over a policy. Never written to config. */
+export interface ModeDef {
+  label: string;
+  color: ModeColor;
+  systemPrompt?: string;
+  injectSandboxInfo?: boolean;
+  sandbox: SandboxProfile;
+  permission: Partial<Record<Surface, SurfaceValue>>;
+  hideTools?: string[];
+  bypassProtectedPaths?: boolean;
+  /**
+   * Extra most-restrictive permission layers applied after `permission`, in
+   * order: the workflow's restrictions, then project tighten-only overlays.
+   */
+  overlays?: Partial<Record<Surface, SurfaceValue>>[];
+}
+
+/** Compose a workflow over a policy into the effective mode the runtime evaluates. */
+export function composeMode(workflow: WorkflowDef, policy: PolicyDef): ModeDef {
+  const overlays: Partial<Record<Surface, SurfaceValue>>[] = [];
+  if (workflow.permission && Object.keys(workflow.permission).length > 0) overlays.push(workflow.permission);
+  if (workflow.projectOverlay && Object.keys(workflow.projectOverlay).length > 0)
+    overlays.push(workflow.projectOverlay);
+  if (policy.projectOverlay && Object.keys(policy.projectOverlay).length > 0) overlays.push(policy.projectOverlay);
+  return {
+    label: `${workflow.label} · ${policy.label}`,
+    color: policy.color,
+    systemPrompt: workflow.systemPrompt ?? policy.systemPrompt,
+    injectSandboxInfo: workflow.injectSandboxInfo ?? policy.injectSandboxInfo,
+    sandbox: { ...policy.sandbox, ...(workflow.sandbox ?? {}) },
+    permission: policy.permission,
+    hideTools: workflow.hideTools ?? policy.hideTools,
+    bypassProtectedPaths: workflow.bypassProtectedPaths ?? policy.bypassProtectedPaths ?? false,
+    ...(overlays.length > 0 ? { overlays } : {}),
+  };
+}
+
+/** Top-level config: the workflow and policy registries plus cycle/default metadata. */
 export interface PermissionModeConfig {
   $schema?: string;
-  defaultMode: string;
-  /** alt+m cycle order; also the display order. */
-  cycleOrder: string[];
-  modes: Record<string, ModeDef>;
+  defaultWorkflow: string;
+  defaultPolicy: string;
+  /** alt+m cycle order for workflows; also the display order. */
+  workflowCycleOrder: string[];
+  /** alt+p cycle order for policies; also the display order. */
+  policyCycleOrder: string[];
+  workflows: Record<string, WorkflowDef>;
+  policies: Record<string, PolicyDef>;
   /** One-step plan approval settings (plan-approval.ts). Global config only. */
   plan?: PlanApprovalConfig;
 }
 
-/** Sentinel a mode's `systemPrompt` can use to request the Plan-mode prompt. */
+/** Sentinel a workflow's `systemPrompt` can use to request the Plan-mode prompt. */
 export const PLAN_PROMPT_SENTINEL = "@plan";
 
 /**
- * System-prompt addition injected while Plan Mode is active (resolved from the
- * `"@plan"` sentinel). `today` is an ISO date (YYYY-MM-DD) stamped at call time
- * so the suggested plan filename uses the current date.
+ * System-prompt addition injected while the Plan workflow is active (resolved
+ * from the `"@plan"` sentinel). `today` is an ISO date (YYYY-MM-DD) stamped at
+ * call time so the suggested plan filename uses the current date.
  */
 export function planModeSystemPrompt(today: string): string {
   return [

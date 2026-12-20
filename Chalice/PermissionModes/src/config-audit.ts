@@ -42,15 +42,17 @@ export function sameValue(a: unknown, b: unknown): boolean {
 export function configLeaves(raw: unknown): Map<string, unknown> {
   const out = new Map<string, unknown>();
   if (!isObject(raw)) return out;
-  for (const k of ["defaultMode", "cycleOrder"]) if (k in raw) out.set(k, raw[k]);
-  const modes = isObject(raw.modes) ? raw.modes : {};
-  for (const [name, m] of Object.entries(modes)) {
-    if (!isObject(m)) continue;
-    for (const [k, v] of Object.entries(m)) {
-      if ((k === "sandbox" || k === "permission") && isObject(v)) {
-        for (const [k2, v2] of Object.entries(v)) out.set(`modes.${name}.${k}.${k2}`, v2);
-      } else {
-        out.set(`modes.${name}.${k}`, v);
+  for (const k of ["defaultWorkflow", "defaultPolicy", "workflowCycleOrder", "policyCycleOrder"]) if (k in raw) out.set(k, raw[k]);
+  for (const section of ["workflows", "policies"] as const) {
+    const defs = isObject(raw[section]) ? raw[section] : {};
+    for (const [name, m] of Object.entries(defs)) {
+      if (!isObject(m)) continue;
+      for (const [k, v] of Object.entries(m)) {
+        if ((k === "sandbox" || k === "permission") && isObject(v)) {
+          for (const [k2, v2] of Object.entries(v)) out.set(`${section}.${name}.${k}.${k2}`, v2);
+        } else {
+          out.set(`${section}.${name}.${k}`, v);
+        }
       }
     }
   }

@@ -1,13 +1,45 @@
 {
   "$schema": "./schemas/permission-mode.schema.json",
-  "defaultMode": "build",
-  "cycleOrder": [
-    "yolo",
-    "plan",
-    "build",
-    "ask"
+  "defaultWorkflow": "act",
+  "defaultPolicy": "project",
+  "workflowCycleOrder": [
+    "act",
+    "plan"
   ],
-  "modes": {
+  "policyCycleOrder": [
+    "ask",
+    "project",
+    "yolo"
+  ],
+  "workflows": {
+    "act": {
+      "label": "Act",
+      "color": "accent"
+    },
+    "plan": {
+      "label": "Plan",
+      "color": "mdLink",
+      "systemPrompt": "@plan",
+      "bypassProtectedPaths": false,
+      "sandbox": {
+        "enabled": true,
+        "writable": false
+      },
+      "permission": {
+        "write": {
+          "*": "deny",
+          "*.md": "allow",
+          "*.markdown": "allow"
+        },
+        "edit": {
+          "*": "deny",
+          "*.md": "allow",
+          "*.markdown": "allow"
+        }
+      }
+    }
+  },
+  "policies": {
     "yolo": {
       "label": "YOLO",
       "color": "error",
@@ -36,84 +68,8 @@
         "skill": "allow"
       }
     },
-    "plan": {
-      "label": "Plan",
-      "color": "mdLink",
-      "systemPrompt": "@plan",
-      "sandbox": {
-        "enabled": true,
-        "writable": false,
-        "allowWrite": [
-          ".",
-          "/tmp/pi"
-        ],
-        "denyWrite": [],
-        "denyRead": [
-          "~/.ssh",
-          "~/.aws",
-          "~/.gnupg",
-          "~/.netrc",
-          "~/.git-credentials",
-          "~/.pypirc",
-          "~/.gem/credentials",
-          "~/.vault-token",
-          "~/.password-store",
-          "~/.pi/agent/auth.json",
-          "~/.pi/agent/oauth.json"
-        ],
-        "network": {
-          "allowedDomains": [
-            "npmjs.org",
-            "*.npmjs.org",
-            "registry.npmjs.org",
-            "registry.yarnpkg.com",
-            "pypi.org",
-            "*.pypi.org",
-            "github.com",
-            "*.github.com",
-            "api.github.com",
-            "raw.githubusercontent.com"
-          ],
-          "deniedDomains": []
-        }
-      },
-      "permission": {
-        "path": {
-          "*": "allow"
-        },
-        "external_directory": "ask",
-        "read": "allow",
-        "grep": "allow",
-        "find": "allow",
-        "ls": "allow",
-        "write": {
-          "*": "deny",
-          "*.md": "allow",
-          "*.markdown": "allow"
-        },
-        "edit": {
-          "*": "deny",
-          "*.md": "allow",
-          "*.markdown": "allow"
-        },
-        "bash": {
-          "*": "allow"
-        },
-        "web_search": "allow",
-        "tool": {
-          "*": "ask",
-          "codemode": "allow",
-          "memory:list": "allow",
-          "conversation_history": "allow",
-          "semantic_code_search": "allow",
-          "list_code_tags": "allow",
-          "web_fetch": "allow"
-        },
-        "skill": "ask"
-      }
-    },
-    "build": {
-      "label": "Build",
+    "project": {
+      "label": "Project Auto",
       "color": "accent",
       "sandbox": {
         "enabled": true,

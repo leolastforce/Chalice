@@ -4,8 +4,8 @@
  * Two composition rules, mirroring the opencode model:
  *   - within a surface's pattern-map: LAST matching pattern wins (so a leading
  *     `"*"` sets the default and later specific patterns override it);
- *   - across layers (path gate · external_directory · the named surface):
- *     MOST-RESTRICTIVE wins (deny > ask > allow).
+ *   - across layers (path gate · external_directory · the named surface, plus
+ *     the mode's overlays): MOST-RESTRICTIVE wins (deny > ask > allow).
  */
 
 import os from "node:os";
@@ -67,6 +67,11 @@ export function mostRestrictive(...actions: (Action | undefined)[]): Action | un
   return best;
 }
 
+/** All permission layers of a mode: the base policy, then each overlay in order. */
+function permissionLayers(mode: ModeDef): Partial<Record<Surface, SurfaceValue>>[] {
+  return [mode.permission, ...(mode.overlays ?? [])];
+}
+
 /**
  * Decide the action for a (surface, target) under a mode. Folds the cross-cutting
  * `path` gate (file surfaces only) and the `external_directory` gate (when the
@@ -80,8 +85,7 @@ export function decide(
 ): Action {
   const layers: (Action | undefined)[] = [];
 
-  const sources = mode.projectOverlay ? [mode.permission, mode.projectOverlay] : [mode.permission];
-  for (const perm of sources) {
+  for (const perm of permissionLayers(mode)) {
     if (FILE_SURFACES.includes(surface)) layers.push(resolveSurface(perm.path, target));
     if (opts.isOutside) layers.push(resolveSurface(perm.external_directory, target));
     layers.push(resolveSurface(perm[surface], target));
@@ -104,8 +108,7 @@ export function decideBashCommand(
   const tokens = [name, ...args, ...pathTokens];
   const joined = tokens.join(" ").trim();
   const layers: (Action | undefined)[] = [];
-  const sources = mode.projectOverlay ? [mode.permission, mode.projectOverlay] : [mode.permission];
-  for (const perm of sources) {
+  for (const perm of permissionLayers(mode)) {
     layers.push(resolveSurface(perm.bash, joined));
     for (const alt of aliases) layers.push(resolveSurface(perm.bash, alt));
     layers.push(resolveSurface(perm.path, joined));
@@ -121,12 +124,20 @@ export function decideBashCommand(
  */
 export function decideBashChain(
   mode: ModeDef,
-  commands: ReadonlyArray<{ name: string; args: string[]; aliases?: readonly string[]; pathTokens?: readonly string[] }>,
+  commands: ReadonlyArray<{
+    name: string;
+    args: string[];
+    aliases?: readonly string[];
+    pathTokens?: readonly string[];
+  }>,
   fallback: Action = "ask",
 ): Action {
   let result: Action | undefined;
   for (const c of commands) {
-    result = mostRestrictive(result, decideBashCommand(mode, c.name, c.args, c.aliases ?? [], c.pathTokens ?? []) ?? fallback);
+    result = mostRestrictive(
+      result,
+      decideBashCommand(mode, c.name, c.args, c.aliases ?? [], c.pathTokens ?? []) ?? fallback,
+    );
   }
   return result ?? fallback;
 }

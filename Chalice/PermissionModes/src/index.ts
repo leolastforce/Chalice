@@ -4,16 +4,13 @@
  * Integrates declarative sandbox profiles, real tree-sitter bash AST analysis,
  * network allowlisting, plan approval, and permission-mode auditing.
  *
- * Available modes: YOLO, Plan, Build, and Ask.
+ * Two independent axes:
+ *   - workflow: Act | Plan (alt+m)
+ *   - policy: Ask | Project Auto | YOLO (alt+p)
  */
 
 import { Type } from "@earendil-works/pi-ai";
-import {
-  createBashTool,
-  getAgentDir,
-  type ExtensionAPI,
-  type ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import { createBashTool, getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import path from "node:path";
 import { AcceptanceCoordinator } from "./acceptance.ts";
 import { BlockedPaths, SessionApprovals } from "./approvals.ts";
@@ -47,53 +44,85 @@ import { canonicalPath, displayPath, normalizeToolPath } from "./paths.ts";
 import { restorePendingPlan, sessionBranch } from "./plan-approval.ts";
 import { bashExecPlan } from "./bash-enforce.ts";
 import { SandboxController, commandFilesDir, networkFiltered, runtimeInstallDir, withDeniedReads } from "./sandbox.ts";
-import { ensureScratchDir, scratchBase, scratchBaseOverridden, scratchDirName, sweepScratchDirs, withScratchDir } from "./scratch.ts";
 import {
-  PLAN_PROMPT_SENTINEL,
+  ensureScratchDir,
+  scratchBase,
+  scratchBaseOverridden,
+  scratchDirName,
+  sweepScratchDirs,
+  withScratchDir,
+} from "./scratch.ts";
+import {
+  composeMode,
   type ModeDef,
+  PLAN_PROMPT_SENTINEL,
   type PermissionModeConfig,
+  type PolicyDef,
+  planModeSystemPrompt,
   type SandboxProfile,
   type Surface,
-  planModeSystemPrompt,
+  type WorkflowDef,
 } from "./schema.ts";
 import { createShowPlanTool } from "./show-plan.ts";
 
-export type PermissionMode = "yolo" | "plan" | "build" | "ask";
+export type WorkflowName = "act" | "plan";
+export type PolicyName = "project" | "ask" | "yolo";
 
-
-export const MODE_CONTEXT: Record<string, string> = {
-  yolo: "[YOLO MODE ACTIVE]\nYou are in YOLO mode. You have full tool access and project edits are applied directly without sandboxing or prompts.",
-  plan: "[PLAN MODE ACTIVE]\nYou are in Plan mode. In this mode bash runs read-only and only Markdown files can be created or edited. Call show_plan when your plan is written.",
-  build: "[BUILD MODE ACTIVE]\nYou are in Build mode. In-project bash, reads, and writes run sandboxed without confirmation. Out-of-project operations prompt.",
-  ask: "[ASK MODE ACTIVE]\nThe user will be asked to approve tool calls before changes are made.",
-};
-
-export const MODE_MARKERS: Record<string, string> = {
-  yolo: "[YOLO MODE ACTIVE]",
-  plan: "[PLAN MODE ACTIVE]",
-  build: "[BUILD MODE ACTIVE]",
-  ask: "[ASK MODE ACTIVE]",
-};
-
-const ALL_MARKERS = Object.values(MODE_MARKERS);
-
-export function normalizeModeName(name: unknown): string | undefined {
+/** Match an older alias (or just lowercase the input) for a workflow name. */
+export function normalizeWorkflowName(name: unknown): string | undefined {
   if (typeof name !== "string") return undefined;
   const lower = name.trim().toLowerCase();
-  if (lower === "change" || lower === "auto") return "yolo";
   if (lower === "think" || lower === "review") return "plan";
   return lower;
 }
 
+/** Match an older alias (or just lowercase the input) for a policy name. */
+export function normalizePolicyName(name: unknown): string | undefined {
+  if (typeof name !== "string") return undefined;
+  const lower = name.trim().toLowerCase();
+  if (lower === "change" || lower === "auto") return "yolo";
+  if (lower === "build") return "project";
+  return lower;
+}
+
+/** Session entry recording workflow + policy (latest wins on restore). */
+const STATE_ENTRY = "perm-state";
+
+function modeContext(workflowName: string, workflow: WorkflowDef, policyName: string, policy: PolicyDef): string {
+  const lines = [`[${workflow.label.toUpperCase()} · ${policy.label.toUpperCase()} MODE ACTIVE]`];
+  if (workflowName === "plan") {
+    lines.push(
+      "In this workflow bash runs read-only and only Markdown files can be created or edited. Call show_plan when your plan is written.",
+    );
+  }
+  if (policyName === "ask") {
+    lines.push("The user will be asked to approve tool calls before changes are made.");
+  } else if (policyName === "project") {
+    lines.push(
+      "In-project bash, reads, and writes run sandboxed without confirmation. Out-of-project operations prompt.",
+    );
+  } else if (policyName === "yolo") {
+    lines.push("You have full tool access and project edits are applied directly without sandboxing or prompts.");
+  }
+  return lines.join("\n");
+}
+
 export default async function permissionModesExtension(pi: ExtensionAPI): Promise<void> {
   let config: PermissionModeConfig = loadStockDefaults();
-  let modeName = config.defaultMode;
+  let workflowName = config.defaultWorkflow;
+  let policyName = config.defaultPolicy;
   let fallbackMode = false;
   let unrestrictedTools: string[] | undefined;
   const root = process.cwd();
 
-  const currentMode = (): ModeDef =>
-    hasMode(config.modes, modeName) ? config.modes[modeName]! : config.modes[config.defaultMode]!;
+  const pickDef = <T>(defs: Record<string, T>, name: string, fallback: string): T =>
+    hasMode(defs, name) ? defs[name]! : hasMode(defs, fallback) ? defs[fallback]! : Object.values(defs)[0]!;
+
+  const currentWorkflow = (): WorkflowDef => pickDef(config.workflows, workflowName, config.defaultWorkflow);
+  const currentPolicy = (): PolicyDef => pickDef(config.policies, policyName, config.defaultPolicy);
+  const currentMode = (): ModeDef => composeMode(currentWorkflow(), currentPolicy());
+  const stateDisplayLabel = (): string => `${currentWorkflow().label} · ${currentPolicy().label}`;
+  const stateKey = (): string => `${workflowName}:${policyName}`;
 
   let scratchDir: string | undefined;
   const blocked = new BlockedPaths();
@@ -111,13 +140,20 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     net,
     sandbox,
     () => config,
-    () => modeName,
-    async (next, ctx) => setMode(next, ctx),
+    stateKey,
+    async (next, ctx) => setState(next, policyName, ctx),
     (text) => pi.sendUserMessage(text, { deliverAs: "followUp" }),
     (type, data) => pi.appendEntry(type, data),
     async (ctx, first, last) => {
       let result: Promise<string> | undefined;
-      pi.events.emit("chalice:hashline-resolve-target", { ctx, first, last, respond: (value: Promise<string>) => { result = value; } });
+      pi.events.emit("chalice:hashline-resolve-target", {
+        ctx,
+        first,
+        last,
+        respond: (value: Promise<string>) => {
+          result = value;
+        },
+      });
       if (!result) throw new Error("Anchor target resolver unavailable");
       return result;
     },
@@ -134,10 +170,13 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
 
   const learnForever = (surface: Surface, key: string) => () => {
     try {
-      const file = persistModeRule(getAgentDir(), modeName, surface, key, "allow");
+      const file = persistModeRule(getAgentDir(), policyName, surface, key, "allow");
       if (uiCtx) {
         config = loadModeConfig(uiCtx.cwd, getAgentDir(), (m) => uiCtx?.ui.notify(m, "warning"));
-        uiCtx.ui.notify(`permission-mode: always allow ${surface} "${key}" in ${currentMode().label} — saved to ${file}`, "info");
+        uiCtx.ui.notify(
+          `permission-mode: always allow ${surface} "${key}" in ${currentMode().label} — saved to ${file}`,
+          "info",
+        );
       }
     } catch (e) {
       uiCtx?.ui.notify(`permission-mode: could not save rule: ${e}`, "error");
@@ -150,78 +189,124 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     }
   }
 
-  function toolsForMode(nextMode: string): string[] {
+  function toolsForMode(workflow = workflowName, policy = policyName): string[] {
     const available = unrestrictedTools ?? pi.getActiveTools();
-    const hide = new Set(config.modes[nextMode]?.hideTools ?? []);
+    const hide = new Set(
+      composeMode(currentWorkflowOrDefault(workflow), currentPolicyOrDefault(policy)).hideTools ?? [],
+    );
     return available.filter((name) => !hide.has(name));
   }
 
+  function currentWorkflowOrDefault(name: string): WorkflowDef {
+    return pickDef(config.workflows, name, config.defaultWorkflow);
+  }
+
+  function currentPolicyOrDefault(name: string): PolicyDef {
+    return pickDef(config.policies, name, config.defaultPolicy);
+  }
+
   function applyToolVisibility(): void {
-    const desired = toolsForMode(modeName);
+    const desired = toolsForMode();
     const current = pi.getActiveTools();
     if (desired.length !== current.length || desired.some((name, i) => name !== current[i])) {
       pi.setActiveTools(desired);
     }
   }
 
-  const setMode = async (name: string, ctx: ExtensionContext, persist = true, viaFallback = false): Promise<void> => {
-    const target = normalizeModeName(name);
-    if (!target || !hasMode(config.modes, target)) return;
+  const setState = async (
+    nextWorkflow: string,
+    nextPolicy: string,
+    ctx: ExtensionContext,
+    persist = true,
+    viaFallback = false,
+  ): Promise<void> => {
+    const hasNextWorkflow = hasMode(config.workflows, nextWorkflow);
+    const hasNextPolicy = hasMode(config.policies, nextPolicy);
+    if (!hasNextWorkflow && !hasNextPolicy) return;
     captureAvailableTools();
     uiCtx = ctx;
-    const previous = modeName;
-    modeName = target;
+    const previousWorkflow = workflowName;
+    if (hasNextWorkflow) workflowName = nextWorkflow;
+    if (hasNextPolicy) policyName = nextPolicy;
     fallbackMode = viaFallback;
 
-    if (!viaFallback) process.env.PI_PERMISSION_MODE = modeName;
+    if (!viaFallback) {
+      process.env.PI_WORKFLOW_MODE = workflowName;
+      process.env.PI_PERMISSION_MODE = policyName;
+    }
     const m = currentMode();
     await sandbox.applyProfile(runtimeProfile(m));
     applyToolVisibility();
-    pi.events.emit("chalice:mode-state", modeName);
+    pi.events.emit("chalice:mode-state", stateDisplayLabel());
 
     if (persist) {
-      pi.appendEntry<PermState>("permission-mode", { mode: modeName });
-      pi.appendEntry<PermState>("perm-mode", { mode: modeName });
+      pi.appendEntry<PermState>(STATE_ENTRY, { workflow: workflowName, policy: policyName });
     }
 
-    if (persist && previous !== modeName) {
-      await coordinator.checkManualModeSwitchPlanPrompt(modeName, ctx);
+    if (persist && previousWorkflow !== workflowName) {
+      await coordinator.checkManualModeSwitchPlanPrompt(workflowName, currentWorkflow().label, ctx);
     }
   };
 
-
-  const cycle = async (ctx: ExtensionContext): Promise<void> => {
-    const order = config.cycleOrder;
-    const idx = order.indexOf(modeName);
+  const cycleWorkflow = async (ctx: ExtensionContext): Promise<void> => {
+    const order = config.workflowCycleOrder;
+    const idx = order.indexOf(workflowName);
     const next = order[(idx + 1) % order.length]!;
-    await setMode(next, ctx);
+    await setState(next, policyName, ctx);
   };
 
-  const pickMode = (ctx: ExtensionContext, useFlag: boolean): { name: string; fallback: boolean } => {
-    let resolved: string | undefined;
+  const cyclePolicy = async (ctx: ExtensionContext): Promise<void> => {
+    const order = config.policyCycleOrder;
+    const idx = order.indexOf(policyName);
+    const next = order[(idx + 1) % order.length]!;
+    await setState(workflowName, next, ctx);
+  };
+
+  const pickState = (
+    ctx: ExtensionContext,
+    useFlag: boolean,
+  ): { workflow: string; policy: string; fallback: boolean } => {
+    let resolvedWorkflow: string | undefined;
+    let resolvedPolicy: string | undefined;
     if (useFlag) {
-      const flag = normalizeModeName(pi.getFlag("perm") || pi.getFlag("permission-mode"));
-      if (flag && hasMode(config.modes, flag)) resolved = flag;
+      const wfFlag = normalizeWorkflowName(pi.getFlag("workflow"));
+      if (wfFlag && hasMode(config.workflows, wfFlag)) resolvedWorkflow = wfFlag;
+      const polFlag = normalizePolicyName(pi.getFlag("perm") || pi.getFlag("permission-mode"));
+      if (polFlag && hasMode(config.policies, polFlag)) resolvedPolicy = polFlag;
     }
-    if (!resolved) {
+    if (!resolvedWorkflow || !resolvedPolicy) {
+      let savedWorkflow: string | undefined;
+      let savedPolicy: string | undefined;
       for (const entry of ctx.sessionManager.getEntries()) {
-        if (entry.type === "custom") {
-          if (entry.customType === "permission-mode" || entry.customType === "perm-mode") {
-            const data = entry.data as PermState | undefined;
-            const normalized = normalizeModeName(data?.mode);
-            if (normalized && hasMode(config.modes, normalized)) {
-              resolved = normalized;
-            }
-          }
+        if (entry.type === "custom" && entry.customType === STATE_ENTRY) {
+          const data = entry.data as Partial<PermState> | undefined;
+          const wf = normalizeWorkflowName(data?.workflow);
+          if (wf && hasMode(config.workflows, wf)) savedWorkflow = wf;
+          const pol = normalizePolicyName(data?.policy);
+          if (pol && hasMode(config.policies, pol)) savedPolicy = pol;
         }
       }
+      resolvedWorkflow ??= savedWorkflow;
+      resolvedPolicy ??= savedPolicy;
     }
-    if (!resolved) {
-      const env = normalizeModeName(process.env.PI_PERMISSION_MODE);
-      if (env && hasMode(config.modes, env)) resolved = env;
+    if (!resolvedWorkflow) {
+      const env = normalizeWorkflowName(process.env.PI_WORKFLOW_MODE);
+      if (env && hasMode(config.workflows, env)) resolvedWorkflow = env;
     }
-    if (!resolved && !ctx.hasUI) return { name: "ask", fallback: true };
-    return { name: resolved ?? modeName, fallback: false };
+    if (!resolvedPolicy) {
+      const env = normalizePolicyName(process.env.PI_PERMISSION_MODE);
+      if (env && hasMode(config.policies, env)) resolvedPolicy = env;
+    }
+    let fallback = false;
+    if (!resolvedPolicy && !ctx.hasUI) {
+      resolvedPolicy = hasMode(config.policies, "ask") ? "ask" : undefined;
+      fallback = true;
+    }
+    return {
+      workflow: resolvedWorkflow ?? workflowName,
+      policy: resolvedPolicy ?? policyName,
+      fallback,
+    };
   };
 
   const networkEnforcing = () => sandbox.ready && networkFiltered(currentMode().sandbox);
@@ -241,24 +326,34 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
   };
 
   pi.registerFlag("perm", {
-    description: `Start in permission mode: ${config.cycleOrder.join(" | ")}`,
+    description: `Start in policy: ${config.policyCycleOrder.join(" | ")}`,
     type: "string",
     default: "",
   });
   pi.registerFlag("permission-mode", {
-    description: `Start in permission mode: ${config.cycleOrder.join(" | ")}`,
+    description: `Start in policy: ${config.policyCycleOrder.join(" | ")}`,
+    type: "string",
+    default: "",
+  });
+  pi.registerFlag("workflow", {
+    description: `Start in workflow: ${config.workflowCycleOrder.join(" | ")}`,
     type: "string",
     default: "",
   });
   pi.registerFlag("no-sandbox", {
-    description: "Disable OS-level sandboxing for the sandboxed modes",
+    description: "Disable OS-level sandboxing for the sandboxed policies",
     type: "boolean",
     default: false,
   });
 
   pi.registerShortcut("alt+m", {
-    description: `Cycle permission mode (${config.cycleOrder.join(" -> ")})`,
-    handler: async (ctx) => cycle(ctx),
+    description: `Cycle workflow (${config.workflowCycleOrder.join(" -> ")})`,
+    handler: async (ctx) => cycleWorkflow(ctx),
+  });
+
+  pi.registerShortcut("alt+p", {
+    description: `Cycle policy (${config.policyCycleOrder.join(" -> ")})`,
+    handler: async (ctx) => cyclePolicy(ctx),
   });
 
   pi.registerShortcut("alt+n", {
@@ -266,11 +361,16 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     handler: toggleNetwork,
   });
 
-  const handleModeCommand = async (args: string, ctx: ExtensionContext) => {
+  const handleAxisCommand = async (axis: "workflow" | "policy", args: string, ctx: ExtensionContext) => {
     const raw = args.trim().toLowerCase();
     const sub = raw.split(/\s+/, 1)[0] ?? "";
+    const isWorkflow = axis === "workflow";
+    const currentName = isWorkflow ? workflowName : policyName;
+    const order = isWorkflow ? config.workflowCycleOrder : config.policyCycleOrder;
+    const defs: Record<string, unknown> = isWorkflow ? config.workflows : config.policies;
+    const noun = isWorkflow ? "Workflow" : "Policy";
     if (!sub) {
-      return ctx.ui.notify(`Permission mode: ${modeName}. Available: ${config.cycleOrder.join(", ")}.`, "info");
+      return ctx.ui.notify(`${noun}: ${currentName}. Available: ${order.join(", ")}.`, "info");
     }
     if (sub === "clear-approvals") {
       approvals.clearAll();
@@ -280,15 +380,19 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     if (sub === "blocks") {
       const list = blocked.list();
       return ctx.ui.notify(
-        list.length ? `permission-mode: blocked paths:\n${list.map((b) => `  - ${displayPath(b)}`).join("\n")}` : "permission-mode: no blocked paths",
+        list.length
+          ? `permission-mode: blocked paths:\n${list.map((b) => `  - ${displayPath(b)}`).join("\n")}`
+          : "permission-mode: no blocked paths",
         "info",
       );
     }
     if (sub === "unblock" || sub.startsWith("unblock ")) {
       const targetPath = raw.slice("unblock".length).trim();
-      if (!targetPath) return ctx.ui.notify("permission-mode: usage: /mode unblock <path>", "warning");
+      if (!targetPath)
+        return ctx.ui.notify(`permission-mode: usage: /${isWorkflow ? "mode" : "perm"} unblock <path>`, "warning");
       const target = canonicalPath(root, normalizeToolPath(targetPath));
-      if (!blocked.remove(target)) return ctx.ui.notify(`permission-mode: ${displayPath(target)} is not blocked`, "warning");
+      if (!blocked.remove(target))
+        return ctx.ui.notify(`permission-mode: ${displayPath(target)} is not blocked`, "warning");
       return ctx.ui.notify(`permission-mode: ${displayPath(target)} is readable again`, "info");
     }
     if (sub === "init") {
@@ -296,30 +400,31 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       return ctx.ui.notify(`permission-mode: global config path is ${dest}`, "info");
     }
 
-    const normalized = normalizeModeName(sub);
-    if (normalized && hasMode(config.modes, normalized)) {
-      await setMode(normalized, ctx);
+    const normalized = isWorkflow ? normalizeWorkflowName(sub) : normalizePolicyName(sub);
+    if (normalized && hasMode(defs, normalized)) {
+      if (isWorkflow) await setState(normalized, policyName, ctx);
+      else await setState(workflowName, normalized, ctx);
       return;
     }
-    ctx.ui.notify(`Unknown mode "${sub}". Available: ${config.cycleOrder.join(", ")}.`, "error");
+    ctx.ui.notify(`Unknown ${axis} "${sub}". Available: ${order.join(", ")}.`, "error");
   };
 
   pi.registerCommand("mode", {
-    description: `Set or cycle permission mode: /mode [${config.cycleOrder.join("|")}]`,
+    description: `Set the workflow: /mode [${config.workflowCycleOrder.join("|")}]`,
     getArgumentCompletions: (prefix) =>
-      config.cycleOrder
+      config.workflowCycleOrder
         .filter((candidate) => candidate.startsWith(prefix.trim().toLowerCase()))
         .map((name) => ({ value: name, label: name })),
-    handler: handleModeCommand,
+    handler: (args, ctx) => handleAxisCommand("workflow", args, ctx),
   });
 
   pi.registerCommand("perm", {
-    description: `Set or cycle permission mode: /perm [${config.cycleOrder.join("|")}]`,
+    description: `Set the policy: /perm [${config.policyCycleOrder.join("|")}]`,
     getArgumentCompletions: (prefix) =>
-      config.cycleOrder
+      config.policyCycleOrder
         .filter((candidate) => candidate.startsWith(prefix.trim().toLowerCase()))
         .map((name) => ({ value: name, label: name })),
-    handler: handleModeCommand,
+    handler: (args, ctx) => handleAxisCommand("policy", args, ctx),
   });
 
   pi.registerCommand("plan", {
@@ -335,7 +440,9 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       }
       if (arg === "" || arg === "status") {
         return ctx.ui.notify(
-          coordinator.currentPendingPlan ? `permission-mode: pending plan: ${coordinator.currentPendingPlan.path}` : "permission-mode: no plan pending",
+          coordinator.currentPendingPlan
+            ? `permission-mode: pending plan: ${coordinator.currentPendingPlan.path}`
+            : "permission-mode: no plan pending",
           "info",
         );
       }
@@ -363,7 +470,14 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
         return ctx.ui.notify("permission-mode: cleared network grants/denies", "info");
       }
       if (sub === "allow") {
-        const domains = [...new Set(parts.slice(1).map(normalizeDomain).filter((d): d is string => d !== undefined))];
+        const domains = [
+          ...new Set(
+            parts
+              .slice(1)
+              .map(normalizeDomain)
+              .filter((d): d is string => d !== undefined),
+          ),
+        ];
         const safe = domains.filter((d) => !isUnsafeDomain(d));
         if (safe.length === 0) {
           return ctx.ui.notify("permission-mode: usage: /net allow <domain>", "warning");
@@ -380,7 +494,7 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     handler: async (_args, ctx) => {
       const m = currentMode();
       if (!m.sandbox.enabled) {
-        return ctx.ui.notify(`${m.label}: sandbox disabled for this mode`, "info");
+        return ctx.ui.notify(`${m.label}: sandbox disabled for this state`, "info");
       }
       if (sandbox.disabled) return ctx.ui.notify("Sandbox disabled via --no-sandbox", "info");
       if (!sandbox.ready) return ctx.ui.notify(`Sandbox unavailable: ${sandbox.warn ?? "unknown"}`, "warning");
@@ -388,7 +502,6 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       ctx.ui.notify(`Sandbox: ACTIVE for ${m.label}\nWritable: ${c.filesystem.allowWrite.join(", ")}`, "info");
     },
   });
-
 
   pi.registerTool(createShowPlanTool(root));
 
@@ -402,30 +515,35 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       reason: Type.String({ description: "One short line: why access is needed" }),
     }),
     async execute(_id, params, _signal, _onUpdate, ctx) {
-      return coordinator.handleRequestNetworkAccess(
-        params as { domains?: string[]; reason?: string },
-        ctx ?? uiCtx!,
-        {
-          mode: currentMode(),
-          isNetworkFiltered: networkFiltered(currentMode().sandbox),
-          onForever: async (domains) => {
-            persistModeDomains(getAgentDir(), modeName, domains);
-          },
+      return coordinator.handleRequestNetworkAccess(params as { domains?: string[]; reason?: string }, ctx ?? uiCtx!, {
+        mode: currentMode(),
+        isNetworkFiltered: networkFiltered(currentMode().sandbox),
+        onForever: async (domains) => {
+          persistModeDomains(getAgentDir(), policyName, domains);
         },
-      );
+      });
     },
   });
 
-
   pi.events.on("chalice:mode", async (value) => {
-    const nextMode = normalizeModeName(value);
-    if (!nextMode) return;
+    const wf = normalizeWorkflowName(value);
+    const pol = normalizePolicyName(value);
+    const matchWorkflow = wf !== undefined && hasMode(config.workflows, wf);
+    const matchPolicy = pol !== undefined && hasMode(config.policies, pol);
+    if (!matchWorkflow && !matchPolicy) return;
     if (uiCtx) {
-      await setMode(nextMode, uiCtx);
+      if (matchWorkflow && matchPolicy) {
+        await setState(wf, pol, uiCtx);
+      } else if (matchWorkflow) {
+        await setState(wf, policyName, uiCtx);
+      } else {
+        await setState(workflowName, pol!, uiCtx);
+      }
     } else {
-      modeName = nextMode;
+      if (matchWorkflow) workflowName = wf!;
+      if (matchPolicy) policyName = pol!;
       applyToolVisibility();
-      pi.events.emit("chalice:mode-state", modeName);
+      pi.events.emit("chalice:mode-state", stateDisplayLabel());
     }
   });
 
@@ -437,9 +555,11 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
     } catch {
       // keep existing
     }
-    if (!hasMode(config.modes, modeName)) modeName = config.defaultMode;
-    const picked = pickMode(ctx, true);
-    modeName = picked.name;
+    if (!hasMode(config.workflows, workflowName)) workflowName = config.defaultWorkflow;
+    if (!hasMode(config.policies, policyName)) policyName = config.defaultPolicy;
+    const picked = pickState(ctx, true);
+    workflowName = picked.workflow;
+    policyName = picked.policy;
     coordinator.setPendingPlan(restorePendingPlan(sessionBranch(ctx)));
 
     delete process.env.CHALICE_SESSION_SCRATCH_DIR;
@@ -463,7 +583,7 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       askHost: (host, port) =>
         net.decide(host, port, (h, p) =>
           coordinator.handleLiveNetworkAsk(h, p, uiCtx, async (d) => {
-            persistModeDomains(getAgentDir(), modeName, [d]);
+            persistModeDomains(getAgentDir(), policyName, [d]);
           }),
         ),
     });
@@ -493,14 +613,14 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       });
     }
 
-    await setMode(picked.name, ctx, false, picked.fallback);
+    await setState(picked.workflow, picked.policy, ctx, false, picked.fallback);
   });
 
   pi.on("session_tree", async (_event, ctx) => {
     uiCtx = ctx;
     coordinator.setPendingPlan(restorePendingPlan(sessionBranch(ctx)));
-    const picked = pickMode(ctx, false);
-    await setMode(picked.name, ctx, false, picked.fallback);
+    const picked = pickState(ctx, false);
+    await setState(picked.workflow, picked.policy, ctx, false, picked.fallback);
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
@@ -563,40 +683,40 @@ export default async function permissionModesExtension(pi: ExtensionAPI): Promis
       parts.push(sp === PLAN_PROMPT_SENTINEL ? planModeSystemPrompt(new Date().toISOString().slice(0, 10)) : sp);
     }
 
-    event.systemPromptOptions.selectedTools = toolsForMode(modeName);
+    event.systemPromptOptions.selectedTools = toolsForMode();
 
     return {
       systemPrompt: parts.length > 0 ? [event.systemPrompt, ...parts].join("\n\n") : undefined,
       message: {
         customType: "permission-mode-context",
-        content: MODE_CONTEXT[modeName] ?? `[${modeName.toUpperCase()} MODE ACTIVE]`,
+        content: modeContext(workflowName, currentWorkflow(), policyName, currentPolicy()),
         display: false,
       },
     };
   });
 
   pi.on("context", async (event) => {
-    const currentMarker = MODE_MARKERS[modeName] ?? `[${modeName.toUpperCase()} MODE ACTIVE]`;
-    const staleMarkers = ALL_MARKERS.filter((marker) => marker !== currentMarker);
+    const content = modeContext(workflowName, currentWorkflow(), policyName, currentPolicy());
     let foundCurrent = false;
 
     const messages = event.messages.filter((message) => {
       const msg = message as { customType?: string; content?: unknown };
       if (msg.customType !== "permission-mode-context") return true;
-      const content = typeof msg.content === "string" ? msg.content : undefined;
-      if (content === undefined) return true;
-      if (staleMarkers.some((marker) => content.includes(marker))) return false;
-      if (content.includes(currentMarker)) foundCurrent = true;
-      return true;
+      if (typeof msg.content !== "string") return true;
+      if (msg.content === content) {
+        foundCurrent = true;
+        return true;
+      }
+      return false;
     });
 
     if (!foundCurrent) {
       messages.push({
         role: "custom",
         customType: "permission-mode-context",
-        content: MODE_CONTEXT[modeName] ?? `[${modeName.toUpperCase()} MODE ACTIVE]`,
+        content,
         display: false,
-      } as typeof messages[number]);
+      } as (typeof messages)[number]);
     }
     return { messages };
   });
