@@ -1,6 +1,6 @@
 {
 	"name": "@leolastforce/chalice-permission-modes",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "[ORIGINAL EXTENSION: wynainfo/pi-permission-modes] Chalice module for permission modes",
 	"type": "module",
 	"license": "MIT",

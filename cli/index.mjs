@@ -61,7 +61,7 @@ const MODULES = [
 	{
 		name: "modes",
 		package: "permission-modes",
-		version: "0.1.0",
+		version: "0.1.1",
 		description: "Act/Plan workflows and Ask/Project Auto/YOLO policies with tool allocation and sandboxing.",
 		aliases: ["permission-modes"],
 	},
@@ -77,7 +77,7 @@ const MODULES = [
 	},
 	{
 		name: "status-line",
-		version: "0.1.1",
+		version: "0.1.2",
 		description: "Flat line under the editor: mode, cwd, branch, model, cost, context.",
 	},
 	{

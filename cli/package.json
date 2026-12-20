@@ -1,6 +1,6 @@
 {
 	"name": "@leolastforce/chalice-cli",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Installer for the Chalice distro: installs Chalice's Pi extension modules into an existing Pi.",
 	"type": "module",
 	"license": "MIT",
