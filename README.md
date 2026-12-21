@@ -19,7 +19,7 @@
 |:---|:---------------|
 | <img width="1920" height="1080" alt="Compact welcome banner" src="assets/genericscreenshot1.png" /> | <img width="1920" height="1080" alt="Undo / redo diff view" src="assets/diffviewscreenshot.png" /> |
 | og chalice | Showcase: _(UndoRedo, Semantic Search, Header customization)_ (pi 1.10.0)|
-| <img width="1920" height="1080" alt="The old chalice UI back when it was a hard fork of the pi coding agent" src="assets/ogchalice.png" /> | <video controls src="https://github.com/user-attachments/assets/3d8fa18e-8521-4932-a3ea-fb4821eaaaa5" title="Showcase of UndoRedo, Mode workflow, Semantic search, Settings showcase via header customization"></video> |
+| <img width="1920" height="1080" alt="The old chalice UI back when it was a hard fork of the pi coding agent" src="assets/ogchalice.png" /> | <img width="1920" height="1080" alt="Showcase of UndoRedo, Mode workflow, Semantic search, Settings showcase via header customization" src="assets/video-mini-showcase.mp4" /> |
 
 - **Control**: Permission modes, planning, undo/redo, steering.
 - **Looks**: It all comes together instead of looking like well... a bunch of different extensions
@@ -99,6 +99,15 @@ https://leolastforce.github.io/Chalice/
 Undo and redo works by tracking user prompt cycles, when a cycle changes files, a snapshot is saved about which files belong to that conversation turn.
 - When in a git repository, it tracks changes and normal files that are not ignored, which includes changes made by shell commands, which is the main differentiator.
 - When it ISN'T in a git repository, Chalice only snapshots paths that were directly used by Chalice's edit tools; edit, write, which means shell created files and edits are not covered, you will get a notice though.
+
+## Confirmation UI
+When running the undo/redo commands, before changes are applied, a confirmation UI will pop up
+
+Notes:
+- An empty diff (the workspace already matches the target snapshot) skips it
+- In non-git mode the preview is scoped to the checkpoint's explicit paths, which is exactly what a restore would touch. Paths outside that scope are neither previewed nor restored.
+- If the diff cannot be built, or the host has no interactive UI, the restore continues with a warning instead
+- /tree navigation does not prompt the confirmation UI
 
 ## Dirty guard
 
@@ -246,7 +255,7 @@ An example memory looks like this:
 - /memory private on/off - Stop or let chalice from using saved memories in model requests for the current session, when it's on the agent can't use the memory tool AND the search past conversations tool.
 
 > Regarding private mode, if it was enabled at any point, that session is excluded from future
-   conversation-history searches, even AFTER it’s turned off. Also private mode isn't the incognito of coding agent it still saves past the session... Wait that could be a smart concept though? make an issue people make an issue :sob:
+   conversation-history searches, even AFTER it’s turned off. Also private mode isn't the incognito of coding agents it still saves the session... Could be interesting?
 
 ## How memories reach the model and limits
 - The limit to what memories reach the model is either 40 different memory entries or 16,000 serialized JSON bytes. 
