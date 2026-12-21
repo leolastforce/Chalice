@@ -18,7 +18,7 @@
 | Generic screenshot | Undo/Redo diff view |
 |:---|:---------------|
 | <img width="1920" height="1080" alt="Compact welcome banner" src="assets/genericscreenshot1.png" /> | <img width="1920" height="1080" alt="Undo / redo diff view" src="assets/diffviewscreenshot.png" /> |
-| og chalice | temporary |
+| og chalice | Showcase: _(UndoRedo, Semantic Search, Header customization)_ (pi 1.10.0)|
 | <img width="1920" height="1080" alt="The old chalice UI back when it was a hard fork of the pi coding agent" src="assets/ogchalice.png" /> | <img width="1920" height="1080" alt="Showcase of UndoRedo, Mode workflow, Semantic search, Settings showcase via header customization" src="assets/video-mini-showcase.mp4" /> |
 
 - **Control**: Permission modes, planning, undo/redo, steering.
