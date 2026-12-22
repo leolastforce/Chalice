@@ -33,7 +33,7 @@
 # Installation
 You need Pi beforehand for obvious reasons. After:
 
-- Install all chalice modules: <br>
+- Install all chalice modules (pi extensions) at once: <br>
 ```npx @leolastforce/chalice-cli install```
 
 > If you want to install / remove specific modules
