@@ -51,11 +51,15 @@ You need Pi beforehand for obvious reasons. After:
 - Past conversation search
 - Semantic File Indexing
 - Undo / Redo tracking system for files
-- Permission Modes:
-  - **Build** - Full permissions for the agent in the current directory
+- Agent Modes _(Alt + m to cycle)_
+  - **Act** - The default agent loop mode, the agent is well.. normal
   - **Plan** - The agent defines a plan and prompts you to accept the plan after you review it, you can then accept the plan for the agent to execute.
-  - **Ask** - Asks you to confirm bash, edit, write, and other mutating
+
+- Execution Policies _(Alt + p to cycle)_
+  - **Project Auto** - Full permissions for the agent in the current directory
+  - **Ask** - Asks you to confirm bash, edit, write, and other mutating calls
   - **YOLO** - The agent has no sandbox / restrictions at all. "fuck it we ball" mode
+
 - Sub-agents
 - Web Search
 - Anchor Based Editing
