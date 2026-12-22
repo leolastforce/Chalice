@@ -36,9 +36,7 @@ You need Pi beforehand for obvious reasons. After:
 - Install all chalice modules (pi extensions) at once: <br>
 ```npx @leolastforce/chalice-cli install```
 
-> If you want to install / remove specific modules
-
-- Install the manager: <br>
+- If you want to install / remove specific modules a lot, install the module manager itself: <br>
 ```npm install -g @leolastforce/chalice-cli```
 
 - If you are an extraterrestrial being, please use telepathyPM instead: <br>
