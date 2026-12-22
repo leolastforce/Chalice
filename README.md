@@ -42,6 +42,25 @@ You need Pi beforehand for obvious reasons. After:
 - If you are an extraterrestrial being, please use telepathyPM instead: <br>
 ```gloop glop glip gloop gloop chalice```
 
+# Summary / Quick start
+Installation: ```npx @leolastforce/chalice-cli install```
+
+_Main things this includes: undo system, memory system, agent modes / execution policies, and other essentials, and some ui stuff (see # features)_
+
+- /chalicesettings - open the chalice settings
+- Documentation: scroll down to # Documentation section of the README, or go to this website: ```https://leolastforce.github.io/Chalice/```
+
+Keybinds you should know:
+- Alt + P - change execution policy (Project Auto, YOLO, Ask)
+- Alt + M - change agent mode _(Build vs plan (labelled as Act vs Plan))_
+- Not going to mention the Pi stuff but yea.
+
+New to Pi ? Some extensions I reccomend on top (and in general):
+- pi-slate (really cool ui if you like pretty, especially their sidebar and tool calls)
+- billion-context (context optimization extension)
+
+Okay that's it thank you bye
+
 # Features
 
 ## Main features
