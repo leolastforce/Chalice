@@ -15,6 +15,8 @@
   <br>
 </div>
 
+> Thank you for showing up, this is the release of... this. Pretty long history, if you're wondering why there are 306 contributors and 7,000 Commits, it's because I cloned the pi monorepo originally 4 months ago. I know, genius behaviour. Anyways, the real count is 415 commits from both my 2 accounts. I started pretty clueless on this whole agentic thing past the "just use opencode" and got curious and decided to do this under the cope of "it's to quicken up the development process of my game, trust.." Yea, no. Regardless, I'm back on track for it now (does anyone catch the reference?), 96 days later sure. It's been fun, and I am somehow _still clueless_, but I do think this can be a meaningful contribution to the Pi ecosystem. Kinda aimed to make this the "lazyvim" equivalent, and I unironically use astrovim so idk. I'm talking too much now lol-   
+
 | Generic screenshot | Undo/Redo diff view |
 |:---|:---------------|
 | <img width="1920" height="1080" alt="Compact welcome banner" src="assets/genericscreenshot1.png" /> | <img width="1920" height="1080" alt="Undo / redo diff view" src="assets/diffviewscreenshot.png" /> |
@@ -42,7 +44,7 @@ You need Pi beforehand for obvious reasons. After:
 - If you are an extraterrestrial being, please use telepathyPM instead: <br>
 ```gloop glop glip gloop gloop chalice```
 
-# Summary / Quick start
+_# Summary / Quick start_
 Installation: ```npx @leolastforce/chalice-cli install```
 
 _Main things this includes: undo system, memory system, agent modes / execution policies, and other essentials, and some ui stuff (see # features)_
