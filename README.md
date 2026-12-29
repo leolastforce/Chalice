@@ -47,7 +47,7 @@ You will be greeted by this an interactive screen where you can uncheck modules 
 - If you are an extraterrestrial being, please use telepathyPM instead: <br>
 ```gloop glop glip gloop gloop chalice```
 
-_# Summary / Quick start_
+# _Summary / Quick start_
 Installation: ```npx @leolastforce/chalice-cli install```
 
 _Main things this includes: undo system, memory system, agent modes / execution policies, and other essentials, and some ui stuff (see # features)_
