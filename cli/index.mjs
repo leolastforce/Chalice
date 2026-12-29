@@ -121,7 +121,7 @@ for (const module of MODULES) {
 const USAGE = `chalice ${pkg.version} - installer for the Chalice distro
 
 Usage:
-  chalice install [module...]     install modules (all of them with no arguments)
+  chalice install [module...]     pick modules from a checklist, or install the named ones
   chalice remove <module...>      remove modules
   chalice list                    list installed Pi packages (pi list)
   chalice modules                 list installable Chalice modules
@@ -135,7 +135,7 @@ Modules:
 ${MODULES.map((m) => `  ${m.name.padEnd(20)} ${m.description}`).join("\n")}
 
 Examples:
-  chalice install                 install everything
+  chalice install                 pick modules from the checklist
   chalice install header          install one module
   chalice install modes status-line   install the pair that shows a mode badge
 
@@ -199,7 +199,223 @@ function printModules() {
 	}
 }
 
-function main(argv) {
+function truncate(text, max) {
+	if (max <= 0) return "";
+	return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/**
+ * Interactive module picker for `chalice install`. The first row installs the current
+ * selection; below it every module can be toggled. Partial selections confirm first.
+ */
+function selectModules({ local }) {
+	const moduleWidth = Math.max(...MODULES.map((module) => module.name.length));
+	const useColor = process.env.NO_COLOR === undefined;
+	const paint = (code, text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
+	const state = {
+		focus: 0,
+		scroll: 0,
+		screen: "list",
+		message: "",
+		checked: new Set(MODULES.map((module) => module.name)),
+	};
+
+	const checkedModules = () => MODULES.filter((module) => state.checked.has(module.name));
+
+	return new Promise((resolve) => {
+		const input = process.stdin;
+		const output = process.stdout;
+		let done = false;
+		let rawMode = false;
+		let altScreen = false;
+
+		const cleanup = () => {
+			output.off("resize", onResize);
+			input.off("data", onData);
+			input.off("end", onEnd);
+			if (rawMode) {
+				try {
+					input.setRawMode(false);
+				} catch {
+					// Terminal may already be gone during teardown.
+				}
+			}
+			input.pause();
+			if (altScreen) output.write("\x1b[?25h\x1b[?1049l");
+		};
+
+		const finish = (result) => {
+			if (done) return;
+			done = true;
+			cleanup();
+			resolve(result);
+		};
+
+		const onEnd = () => finish(null);
+
+		const writeFrame = (lines) => {
+			output.write(`\x1b[H\x1b[2J${lines.join("\n")}`);
+		};
+
+		const renderList = () => {
+			const cols = output.columns || 80;
+			const rows = output.rows || 24;
+			const selectable = MODULES.length + 1;
+			const available = Math.max(1, rows - 5);
+			if (state.focus < state.scroll) state.scroll = state.focus;
+			if (state.focus >= state.scroll + available) state.scroll = state.focus - available + 1;
+			state.scroll = Math.max(0, Math.min(state.scroll, Math.max(0, selectable - available)));
+
+			const allChecked = state.checked.size === MODULES.length;
+			const actionLabel = allChecked ? "Install all" : "Install";
+			const lines = [paint("1", "Chalice installer"), ""];
+
+			for (let position = state.scroll; position < Math.min(selectable, state.scroll + available); position += 1) {
+				const focused = position === state.focus;
+				if (position === 0) {
+					const cue = focused ? paint("36", "❯") : " ";
+					const label =
+						!allChecked && state.checked.size === 0
+							? paint("2", actionLabel)
+							: focused
+								? paint("1", actionLabel)
+								: actionLabel;
+					lines.push(`${cue} ${label}`);
+					continue;
+				}
+				const module = MODULES[position - 1];
+				const checked = state.checked.has(module.name);
+				const cue = focused ? paint("36", "❯") : " ";
+				const box = checked ? paint("32", "[x]") : paint("2", "[ ]");
+				const name = module.name.padEnd(moduleWidth);
+				const description = truncate(module.description, cols - moduleWidth - 9);
+				const label = description ? `${name}  ${description}` : name.trimEnd();
+				lines.push(`${cue} ${box} ${focused ? paint("1", label) : label}`);
+			}
+
+			lines.push("");
+			lines.push(
+				state.message
+					? paint("33", state.message)
+					: paint("2", "↑/↓ move · space toggle · enter select · esc cancel"),
+			);
+			writeFrame(lines);
+		};
+
+		const renderConfirm = () => {
+			const selected = checkedModules();
+			const excluded = MODULES.filter((module) => !state.checked.has(module.name));
+			const lines = [
+				paint("1", "Chalice installer"),
+				"",
+				"You are installing every Chalice package except;",
+				"",
+				...excluded.map((module) => `  ${module.name}`),
+				"",
+				paint("1", "Notes:"),
+				"  - chalice-shared is installed automatically as a dependency; it is never installed directly.",
+			];
+			if (!state.checked.has("settings")) {
+				lines.push("  - /chalicesettings is not selected; module settings fall back to their defaults.");
+			}
+			lines.push(
+				`  - ${local ? "Installing into this project (.pi/settings.json)." : "Installing into the global Pi configuration."}`,
+			);
+			lines.push("");
+			lines.push(
+				`${paint("1", `enter install ${selected.length} module${selected.length === 1 ? "" : "s"}`)} · esc back`,
+			);
+			writeFrame(lines);
+		};
+
+		const render = () => {
+			if (state.screen === "confirm") renderConfirm();
+			else renderList();
+		};
+
+		const toggle = () => {
+			if (state.focus === 0) return;
+			const module = MODULES[state.focus - 1];
+			if (state.checked.has(module.name)) state.checked.delete(module.name);
+			else state.checked.add(module.name);
+			render();
+		};
+
+		const activate = () => {
+			if (state.focus > 0) {
+				toggle();
+				return;
+			}
+			const selected = checkedModules();
+			if (selected.length === 0) {
+				state.message = "Select at least one module to install.";
+				render();
+				return;
+			}
+			if (selected.length === MODULES.length) {
+				finish(selected);
+				return;
+			}
+			state.screen = "confirm";
+			state.message = "";
+			render();
+		};
+
+		const handleKey = (key) => {
+			if (done) return;
+			if (key === "\x03") {
+				finish(null);
+				return;
+			}
+			if (state.screen === "confirm") {
+				if (key === "\r" || key === "\n") finish(checkedModules());
+				else if (key === "\x1b" || key === "q") {
+					state.screen = "list";
+					render();
+				}
+				return;
+			}
+			if (key === "\x1b") {
+				finish(null);
+				return;
+			}
+			state.message = "";
+			if (key === "\x1b[A" || key === "k") {
+				state.focus = Math.max(0, state.focus - 1);
+				render();
+			} else if (key === "\x1b[B" || key === "j") {
+				state.focus = Math.min(MODULES.length, state.focus + 1);
+				render();
+			} else if (key === " ") {
+				toggle();
+			} else if (key === "\r" || key === "\n") {
+				activate();
+			}
+		};
+
+		const onData = (chunk) => {
+			const text = chunk.toString();
+			const re = /\x1b(?:O.|\[[0-9;]*[A-Za-z~])|[\s\S]/gu;
+			for (const match of text.matchAll(re)) {
+				if (done) break;
+				handleKey(match[0]);
+			}
+		};
+
+		const onResize = () => render();
+		input.setRawMode(true);
+		rawMode = true;
+		input.resume();
+		input.on("data", onData);
+		input.on("end", onEnd);
+		output.on("resize", onResize);
+		output.write("\x1b[?1049h\x1b[?25l");
+		altScreen = true;
+		render();
+	});
+}
+
+async function main(argv) {
 	const flags = new Set(argv.filter((arg) => arg.startsWith("--")));
 	const positional = argv.filter((arg) => !arg.startsWith("--"));
 	const command = positional[0];
@@ -224,10 +440,20 @@ function main(argv) {
 			return runPi(["list"]) ? 0 : 1;
 		}
 		case "install": {
-			const modules = resolveModules(names);
-			ensurePi();
 			const local = flags.has("--local");
 			const dryRun = flags.has("--dry-run");
+			let modules;
+			if (names.length === 0 && process.stdin.isTTY && process.stdout.isTTY) {
+				ensurePi();
+				modules = await selectModules({ local });
+				if (!modules) {
+					console.log("Install cancelled.");
+					return 0;
+				}
+			} else {
+				modules = resolveModules(names);
+				ensurePi();
+			}
 			const failures = [];
 			for (const [index, module] of modules.entries()) {
 				const args = ["install", `npm:${module.pkg}`, ...(local ? ["--local"] : [])];
@@ -278,4 +504,4 @@ function main(argv) {
 	}
 }
 
-process.exit(main(process.argv.slice(2)));
+process.exit(await main(process.argv.slice(2)));
