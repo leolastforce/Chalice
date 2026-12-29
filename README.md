@@ -35,8 +35,11 @@
 # Installation
 You need Pi beforehand for obvious reasons. After:
 
-- Install all chalice modules (pi extensions) at once: <br>
+- Installer command: <br>
 ```npx @leolastforce/chalice-cli install```
+
+You will be greeted by this an interactive screen where you can uncheck modules you may not want (the features are split across extensions), then confirm your installation
+<img alt="Installer screen reference screenshot" src="./assets/chalice-cli-installer.png" width="500">
 
 - If you want to install / remove specific modules a lot, install the module manager itself: <br>
 ```npm install -g @leolastforce/chalice-cli```
