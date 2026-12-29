@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Chalice installer. Chalice is a set of Pi extension packages, so installing it means
- * installing packages into an existing Pi. This shell-outs to `pi install` / `pi remove`
- * / `pi list` instead of writing Pi's settings file, so Pi keeps ownership of
- * reconciliation, caching and failure reporting.
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -151,7 +145,9 @@ function fail(message) {
 function ensurePi() {
 	const probe = spawnSync("pi", ["--version"], { stdio: "ignore" });
 	if (probe.error) {
-		fail("Pi is not on PATH. Install it first: npm i -g @earendil-works/pi-coding-agent");
+		fail(
+			"Chalice is a big bundle of Pi extensions to make pi a coherent harness instantly! The install failed becuase Pi is not on PATH. Install it first!",
+		);
 	}
 }
 
@@ -268,7 +264,14 @@ function selectModules({ local }) {
 
 			const allChecked = state.checked.size === MODULES.length;
 			const actionLabel = allChecked ? "Install all" : "Install";
-			const lines = [paint("1", "Chalice installer"), ""];
+			const lines = [
+				paint("1", "Welcome to the chalice installer!"),
+				'Chalice is essentially split Pi extensions, with each being an individual "Module"',
+				paint(
+					"3",
+					"Untick the modules you may not want, then Confirm Install will run the extension installation commands for you recursively",
+				),
+			];
 
 			for (let position = state.scroll; position < Math.min(selectable, state.scroll + available); position += 1) {
 				const focused = position === state.focus;
