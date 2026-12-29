@@ -263,14 +263,16 @@ function selectModules({ local }) {
 			state.scroll = Math.max(0, Math.min(state.scroll, Math.max(0, selectable - available)));
 
 			const allChecked = state.checked.size === MODULES.length;
-			const actionLabel = allChecked ? "Install all" : "Install";
+			const actionLabel = allChecked ? paint("1", "Confirm Install all") : paint("1", "Confirm Install");
 			const lines = [
 				paint("1", "Welcome to the chalice installer!"),
+				"", // newline
 				'Chalice is essentially split Pi extensions, with each being an individual "Module"',
 				paint(
 					"3",
 					"Untick the modules you may not want, then Confirm Install will run the extension installation commands for you recursively",
 				),
+				"", // newline
 			];
 
 			for (let position = state.scroll; position < Math.min(selectable, state.scroll + available); position += 1) {
@@ -300,7 +302,7 @@ function selectModules({ local }) {
 			lines.push(
 				state.message
 					? paint("33", state.message)
-					: paint("2", "↑/↓ move · space toggle · enter select · esc cancel"),
+					: paint("2", "↑/↓ move · space toggle · enter select · esc cancel · note: remember to have fun in life sometimes"),
 			);
 			writeFrame(lines);
 		};
