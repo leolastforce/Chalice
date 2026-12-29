@@ -11,91 +11,91 @@ const MODULES = [
 	{
 		name: "active-task",
 		version: "0.1.0",
-		description: "One-line activity indicator of what the agent is doing.",
+		description: "Simple UI activity line widget for the §agent to report what they are working on",
 	},
 	{
 		name: "basics",
 		version: "0.1.1",
-		description: "/changename, /username, /delete and the username prompt section.",
+		description: "Username and session commands like /delete.",
 	},
 	{
 		name: "code-index",
 		version: "0.1.2",
-		description: "Semantic code index and search tools backed by LanceDB.",
+		description: "Semantic code search module",
 	},
 	{
 		name: "conversation-history",
 		version: "0.1.2",
-		description: "Search excerpts from past local conversations.",
+		description: "Mildly big tool for the agent to search past pi sessions",
 	},
 	{
 		name: "hashline",
 		package: "hashline-edit",
 		version: "4.4.1",
-		description: "Anchor-based read, replace, insert, grep and find editing.",
+		description: "Anchor-based editing module.",
 		aliases: ["hashline-edit"],
 	},
 	{
 		name: "header",
 		package: "welcome-screen",
 		version: "0.1.11",
-		description: "Custom startup header with banner modes, logo and tips.",
+		description: "Custom startup header screen, also happens to look really good",
 		aliases: ["welcome-screen", "header-screen"],
 	},
 	{
 		name: "memory",
 		version: "0.1.1",
-		description: "Durable preferences and project facts across conversations.",
+		description: "Cross-session memory notes.",
 	},
 	{
 		name: "model-selector",
 		version: "0.3.0",
-		description: "Richer /model selector with cost, context and modalities.",
+		description: "Richer /model picker information.",
 	},
 	{
 		name: "modes",
 		package: "permission-modes",
 		version: "0.1.1",
-		description: "Act/Plan workflows and Ask/Project Auto/YOLO policies with tool allocation and sandboxing.",
+		description: "Agent work modes and execution permission policies.",
 		aliases: ["permission-modes"],
 	},
 	{
 		name: "output-digest",
 		version: "0.1.0",
-		description: "Digest oversized tool output into head, notable middle lines and tail.",
+		description: "Trim large tool output.",
 	},
 	{
 		name: "settings",
 		version: "0.1.1",
-		description: "The /chalicesettings hub other modules register into.",
+		description: "/chalicesettings hub (settings manager for chalice modules).",
 	},
 	{
 		name: "status-line",
 		version: "0.1.2",
-		description: "Flat line under the editor: mode, cwd, branch, model, cost, context.",
+		description: "Status bar ui. (very reccomended if permission-modes)",
 	},
 	{
 		name: "subagents",
 		version: "0.75.0",
-		description: "Single-agent delegation and scripted multi-agent workflows.",
+		description: "",
 	},
 	{
 		name: "themes",
 		version: "0.1.1",
-		description: "Chalice's theme pack, mirrored into Pi's theme directory.",
+		description: "16 Themes to go with your Pi",
 	},
 	{
-		name: "undo",
+		name: "undo-redo",
 		package: "undo-redo",
 		version: "0.1.6",
-		description: "Undo/redo for conversations and workspace changes.",
+		description: "Undo/redo implementation",
 		aliases: ["undo-redo"],
 	},
 	{
 		name: "web",
 		package: "web-search",
 		version: "0.9.0",
-		description: "Web search and fetch with provider fallback.",
+		description: "Web search and fetch.",
 		aliases: ["web-search"],
 	},
 ].map((module) => {
@@ -278,7 +278,7 @@ function selectModules({ local }) {
 			for (let position = state.scroll; position < Math.min(selectable, state.scroll + available); position += 1) {
 				const focused = position === state.focus;
 				if (position === 0) {
-					const cue = focused ? paint("36", "❯") : " ";
+					const cue = focused ? paint("36", "--❯") : " ";
 					const label =
 						!allChecked && state.checked.size === 0
 							? paint("2", actionLabel)
@@ -290,7 +290,7 @@ function selectModules({ local }) {
 				}
 				const module = MODULES[position - 1];
 				const checked = state.checked.has(module.name);
-				const cue = focused ? paint("36", "❯") : " ";
+				const cue = focused ? paint("36", ">") : " ";
 				const box = checked ? paint("32", "[x]") : paint("2", "[ ]");
 				const name = module.name.padEnd(moduleWidth);
 				const description = truncate(module.description, cols - moduleWidth - 9);
@@ -302,7 +302,10 @@ function selectModules({ local }) {
 			lines.push(
 				state.message
 					? paint("33", state.message)
-					: paint("2", "↑/↓ move · space toggle · enter select · esc cancel · note: remember to have fun in life sometimes"),
+					: paint(
+							"2",
+							"↑/↓ move · space toggle · enter select · esc cancel · ⋆｡°✩ note: remember to have fun in life sometimes ⋆｡°✩",
+						),
 			);
 			writeFrame(lines);
 		};
